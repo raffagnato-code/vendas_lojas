@@ -1,0 +1,11 @@
+SUBIR NO GITHUB (repositório vendas_lojas)
+
+1. Abra o repositório vendas_lojas > Add file > Upload files.
+2. Selecione OS 8 ARQUIVOS desta pasta (todos juntos, sem pasta):
+   index.html, sw.js, config.js, manifest.webmanifest, gerencia.html,
+   icon-192.png, icon-512.png, icon-maskable-512.png
+3. Commit changes. Espere 2 a 5 minutos.
+4. Abra o link do app. Se já tinha instalado com o "V", apague esse
+   ícone e instale de novo: o ícone passa a ser a logo da Studio do Sono.
+
+A planilha não muda.
