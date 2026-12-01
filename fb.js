@@ -40,8 +40,8 @@
     const tipo = d.tipo === 'parcial' ? 'parcial' : 'fechamento';
     const o = { tipo, valor: valorOk(d.valor) };
     if (tipo === 'fechamento') {
-      o.atend = Math.round(Number(d.atend)); o.qtd = Math.round(Number(d.qtd));
-      if (!(o.atend >= 0 && o.atend < 100000) || !(o.qtd >= 0 && o.qtd < 100000)) erro('NUMEROS_INVALIDOS');
+      o.atend = Math.round(Number(d.atend)); o.qtd = Math.round(Number(d.qtd)); o.ret = Math.round(Number(d.ret) || 0);
+      if (!(o.atend >= 0 && o.atend < 100000) || !(o.qtd >= 0 && o.qtd < 100000) || !(o.ret >= 0 && o.ret < 100000)) erro('NUMEROS_INVALIDOS');
     }
     return o;
   }
@@ -117,14 +117,14 @@
     }
     const vendDaLoja = id => Array.from(C.vend.values()).filter(v => v.loja === id).sort((a, b) => a.id - b.id);
     function pack(id, nome, mes, extra) {
-      const o = Object.assign({ id, nome }, extra || {}, { cotas: { [mes]: cotaDe(id, mes) }, vendas: {}, parcial: {}, atend: {}, qtd: {}, vend: { lista: [], dias: {} } });
+      const o = Object.assign({ id, nome }, extra || {}, { cotas: { [mes]: cotaDe(id, mes) }, vendas: {}, parcial: {}, atend: {}, qtd: {}, ret: {}, vend: { lista: [], dias: {} } });
       C.vendas.forEach(r => {
         if (r.loja !== id || r.mes !== mes) return;
         if (r.v != null) o.vendas[r.dia] = r.v; if (r.p != null) o.parcial[r.dia] = r.p;
-        if (r.a != null) o.atend[r.dia] = r.a; if (r.q != null) o.qtd[r.dia] = r.q;
+        if (r.a != null) o.atend[r.dia] = r.a; if (r.q != null) o.qtd[r.dia] = r.q; if (r.r != null) o.ret[r.dia] = r.r;
       });
       o.vend.lista = vendDaLoja(id).map(v => ({ id: v.id, nome: v.nome, ativo: v.ativo !== false }));
-      C.vv.forEach(r => { if (r.loja === id && r.mes === mes) (o.vend.dias[r.dia] = o.vend.dias[r.dia] || {})[r.vend] = { v: r.v, a: r.a, q: r.q }; });
+      C.vv.forEach(r => { if (r.loja === id && r.mes === mes) (o.vend.dias[r.dia] = o.vend.dias[r.dia] || {})[r.vend] = { v: r.v, a: r.a, q: r.q, r: r.r || 0 }; });
       return o;
     }
     const nomeLoja = id => { const p = C.pub.get(String(id)) || C.lojas.get(String(id)); return p ? p.nome : ''; };
@@ -143,20 +143,20 @@
     async function gravarVenda(lojaId, dia, dados, por, extraBatch) {
       const id = lojaId + '_' + dia, atual = C.vendas.get(id) || {};
       if (dados.soma) {
-        let v = 0, a = 0, q = 0;
-        C.vv.forEach(r => { if (r.loja === lojaId && r.dia === dia) { v += r.v || 0; a += r.a || 0; q += r.q || 0; } });
-        (dados.novos || []).forEach(r => { v += r.v; a += r.a; q += r.q; });
-        dados = { tipo: 'fechamento', valor: v, atend: a, qtd: q };
+        let v = 0, a = 0, q = 0, rt = 0;
+        C.vv.forEach(r => { if (r.loja === lojaId && r.dia === dia) { v += r.v || 0; a += r.a || 0; q += r.q || 0; rt += r.r || 0; } });
+        dados = { tipo: 'fechamento', valor: v, atend: a, qtd: q, ret: rt };
       }
       const parcial = dados.tipo === 'parcial';
       const antes = parcial ? atual.p : atual.v;
       const novo = { loja: lojaId, dia, mes: dia.slice(0, 7), dn: dnDe(dia), por, em: F.agora(), quando: quandoSP(),
-        v: atual.v == null ? null : atual.v, p: atual.p == null ? null : atual.p, a: atual.a == null ? null : atual.a, q: atual.q == null ? null : atual.q };
-      if (parcial) novo.p = dados.valor; else { novo.v = dados.valor; novo.a = dados.atend; novo.q = dados.qtd; }
+        v: atual.v == null ? null : atual.v, p: atual.p == null ? null : atual.p, a: atual.a == null ? null : atual.a, q: atual.q == null ? null : atual.q,
+        r: atual.r == null ? null : atual.r };
+      if (parcial) novo.p = dados.valor; else { novo.v = dados.valor; novo.a = dados.atend; novo.q = dados.qtd; novo.r = dados.ret || 0; }
       const b = F.batch(db);
       (extraBatch || []).forEach(op => op(b));
       b.set(D('vendas', id), novo);
-      const quem = por + (parcial ? ' · parcial 17h' : ' · fechamento (' + dados.atend + ' atend., ' + dados.qtd + ' vendas)');
+      const quem = por + (parcial ? ' · parcial 17h' : ' · fechamento (' + dados.atend + ' atend., ' + dados.qtd + ' vendas, ' + (dados.ret || 0) + ' retornos)');
       b.set(D('historico', Date.now() + '_' + aleatorio(3)), linhaHist(quem, lojaId, dia, antes, dados.valor));
       await commit(b);
     }
@@ -165,14 +165,14 @@
       const v = C.vend.get(String(vid));
       if (!v || v.loja !== lojaId) erro('VEND_INVALIDO');
       dados = dados || {};
-      const valor = valorOk(dados.valor), a = Math.round(Number(dados.atend)), q = Math.round(Number(dados.qtd));
-      if (!(a >= 0 && a < 100000) || !(q >= 0 && q < 100000)) erro('NUMEROS_INVALIDOS');
+      const valor = valorOk(dados.valor), a = Math.round(Number(dados.atend)), q = Math.round(Number(dados.qtd)), rr = Math.round(Number(dados.ret) || 0);
+      if (!(a >= 0 && a < 100000) || !(q >= 0 && q < 100000) || !(rr >= 0 && rr < 100000)) erro('NUMEROS_INVALIDOS');
       const id = v.id + '_' + dia, outros = [];
       C.vv.forEach((r, k) => { if (k !== id && r.loja === lojaId && r.dia === dia) outros.push(r); });
-      const reg = { loja: lojaId, vend: v.id, nome: v.nome, dia, mes: dia.slice(0, 7), dn: dnDe(dia), v: valor, a, q, por, em: F.agora(), quando: quandoSP() };
+      const reg = { loja: lojaId, vend: v.id, nome: v.nome, dia, mes: dia.slice(0, 7), dn: dnDe(dia), v: valor, a, q, r: rr, por, em: F.agora(), quando: quandoSP() };
       // soma dos vendedores = os outros do dia + este (o cache ainda não tem este)
-      let sv = valor, sa = a, sq = q; outros.forEach(r => { sv += r.v || 0; sa += r.a || 0; sq += r.q || 0; });
-      await gravarVenda(lojaId, dia, { tipo: 'fechamento', valor: sv, atend: sa, qtd: sq }, por + ' · ' + v.nome, [b => b.set(D('vv', id), reg)]);
+      let sv = valor, sa = a, sq = q, sr = rr; outros.forEach(r => { sv += r.v || 0; sa += r.a || 0; sq += r.q || 0; sr += r.r || 0; });
+      await gravarVenda(lojaId, dia, { tipo: 'fechamento', valor: sv, atend: sa, qtd: sq, ret: sr }, por + ' · ' + v.nome, [b => b.set(D('vv', id), reg)]);
     }
 
     /* ---------------- LOJA ---------------- */

@@ -267,7 +267,7 @@ input[type="date"].inp::-webkit-calendar-picker-indicator{opacity:.7;cursor:poin
 .passos li.bloq{opacity:.6}
 .passo{display:flex;flex-direction:column;gap:10px}
 .passo .lbl{margin:2px 0 0}
-.nums{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .inp.num{font-size:24px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
 .feito-linha{margin:0;display:flex;justify-content:space-between;align-items:center;gap:4px 10px;flex-wrap:wrap;background:var(--ok-soft);color:var(--ok);border-radius:16px;padding:6px 10px 6px 14px;font-weight:700}
 .feito-linha > span{display:inline-flex;align-items:center;gap:8px}
@@ -574,7 +574,7 @@ const bandaEntrada = (titulo, sub) => `<header class="band welcome home"><div cl
 const bandaFluxo = (voltar, titulo, sub) => `<header class="band welcome flow"><div class="band-in"><div class="row"><button class="linkbtn round" type="button" data-a="${voltar}" aria-label="Voltar">${ic('esq')}</button><img class="bmark" src="${MARK}" alt="">${BTN_MENU('menu-btn')}</div><h1>${titulo}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}</div></header>`;
 
 /* ---------- ajustes (três tracinhos) ---------- */
-const VERSAO = 'v22';
+const VERSAO = 'v23';
 const BTN_MENU = (cls) => `<button class="linkbtn round ${cls || ''}" type="button" data-a="menu" aria-label="Ajustes">${ic('menu')}</button>`;
 const pref = { get(k, d){ try { return localStorage.getItem(k) || d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(_){} } };
 function aplicarPrefs(){
@@ -705,12 +705,13 @@ function calc(l, m, ref){
   const proj = fechado ? vendido : Math.round(media * DIAS);
   const melhor = doMes.reduce((a,x) => !a || x[1] > a[1] ? x : a, null);
   // parcial das 17h, atendimentos e número de vendas
-  const P = l.parcial || {}, A = l.atend || {}, Q = l.qtd || {};
+  const P = l.parcial || {}, A = l.atend || {}, Q = l.qtd || {}, RT = l.ret || {};
   const diasQ = Object.keys(Q).filter(d => d.startsWith(m) && d <= ref);
   const atendMes = Object.keys(A).filter(d => d.startsWith(m) && d <= ref).reduce((a,d) => a + A[d], 0);
+  const retMes = Object.keys(RT).filter(d => d.startsWith(m) && d <= ref).reduce((a,d) => a + (RT[d] || 0), 0);
   const qtdMes = diasQ.reduce((a,d) => a + Q[d], 0);
   const vendQ = diasQ.reduce((a,d) => a + (l.vendas[d] || 0), 0);
-  const extra = { parcialDia: P[ref], atendDia: A[ref], qtdDia: Q[ref], atendMes, qtdMes, vendQ };
+  const extra = { parcialDia: P[ref], atendDia: A[ref], qtdDia: Q[ref], retDia: RT[ref], atendMes, qtdMes, retMes, vendQ };
   return { ...extra, DIAS, cota, dia, cotaDia, vendaDia, vendido, falta, pct, esperado, restantes, porDia, status, media, proj, projPct: cota ? proj/cota : 0,
     diasLanc: doMes.length, melhor, fechado, diffDia: vendaDia == null ? null : vendaDia - cotaDia };
 }
@@ -733,7 +734,7 @@ function confirmar(o){
     else el.querySelector('#dlg-nao').focus();
   });
 }
-async function conferirVenda(l, data, novo, tipo, atend, qtd){
+async function conferirVenda(l, data, novo, tipo, atend, qtd, ret){
   const m = data.slice(0,7), cotaDia = m === S.mes ? Math.round(cotaDe(l,m) / diasDe(m)) : 0;
   const parc = (l.parcial || {})[data], tot = l.vendas[data];
   const antigo = tipo === 'parcial' ? parc : tot;
@@ -741,7 +742,7 @@ async function conferirVenda(l, data, novo, tipo, atend, qtd){
   const avisos = [];
   if (tipo === 'fechamento') {
     if (parc != null && novo < parc) avisos.push(`A venda total (${brl(novo)}) está menor que a parcial das 17h (${brl(parc)}).`);
-    if (qtd > atend) avisos.push(`Há mais vendas (${qtd}) do que atendimentos (${atend}).`);
+    if (qtd > atend + (ret || 0)) avisos.push(`Há mais vendas (${qtd}) do que atendimentos e retornos somados (${atend + (ret || 0)}).`);
   } else if (tot != null && novo > tot) avisos.push(`A parcial das 17h (${brl(novo)}) está maior que a venda total já lançada (${brl(tot)}).`);
   if (novo === 0) avisos.unshift(`Valor zerado: confirme que a ${esc(l.nome)} não vendeu nada ${tipo === 'parcial' ? 'até as 17h' : 'no dia'}.`);
   if (antigo == null && novo > 0 && cotaDia && (novo < cotaDia * (tipo === 'parcial' ? 0.05 : 0.15) || novo > cotaDia * 4))
@@ -770,7 +771,7 @@ function painelVend(l, d){
   const vd = vendDia(l, d), ativos = vendAtivos(l);
   const lista = vendLista(l).filter(v => v.ativo || vd[v.id]);
   const feitos = ativos.filter(v => vd[v.id]).length;
-  let tv = 0, ta = 0, tq = 0; Object.values(vd).forEach(x => { tv += x.v; ta += x.a; tq += x.q; });
+  let tv = 0, ta = 0, tq = 0, tr = 0; Object.values(vd).forEach(x => { tv += x.v; ta += x.a; tq += x.q; tr += x.r || 0; });
   let h = `<div class="vend-cab"><b>Venda por vendedor</b><span class="chip ${feitos === ativos.length ? 'ok' : 'warn'}">${feitos} de ${ativos.length} lançaram</span></div><div class="vend-lista">`;
   lista.forEach(v => {
     const x = vd[v.id];
@@ -782,18 +783,19 @@ function painelVend(l, d){
         <div class="nums">
           <div><label class="lbl" for="f-atend">Atendimentos</label><input class="inp num" id="f-atend" inputmode="numeric" autocomplete="off" value="${S.f.atend ?? ''}" placeholder="0"></div>
           <div><label class="lbl" for="f-qtd">Vendas</label><input class="inp num" id="f-qtd" inputmode="numeric" autocomplete="off" value="${S.f.qtd ?? ''}" placeholder="0"></div>
+          <div><label class="lbl" for="f-ret">Retornos</label><input class="inp num" id="f-ret" inputmode="numeric" autocomplete="off" value="${S.f.ret ?? ''}" placeholder="0"></div>
         </div>
         <div class="acoes"><button class="btn" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Salvando…' : x ? 'Salvar correção' : 'Lançar venda'}</button><button class="btn ghost" type="button" data-a="vend-fechar">Cancelar</button></div>
       </form>`;
     } else {
       h += `<button class="vend-linha" type="button" data-a="vend-abrir" data-vid="${v.id}">
         <span class="vend-nome">${esc(v.nome)}${v.ativo ? '' : ' <small>(fora da equipe)</small>'}</span>
-        ${x ? `<span class="vend-v"><b>${brl(x.v)}</b><small>${nInt(x.a)} atend. · ${nInt(x.q)} ${x.q === 1 ? 'venda' : 'vendas'}</small><span class="vend-conv">Conversão <b>${x.a ? pctN(x.q, x.a) : '—'}</b></span></span><span class="chip ok">${ic('certo')}Lançou</span>`
+        ${x ? `<span class="vend-v"><b>${brl(x.v)}</b><small>${nInt(x.a)} atend. · ${nInt(x.q)} ${x.q === 1 ? 'venda' : 'vendas'}${x.r ? ` · ${nInt(x.r)} ${x.r === 1 ? 'retorno' : 'retornos'}` : ''}</small><span class="vend-conv">Conversão <b>${convN(x.q, x.a, x.r)}</b></span></span><span class="chip ok">${ic('certo')}Lançou</span>`
             : `<span class="vend-v"><small>Toque para lançar</small></span><span class="chip warn">Falta</span>`}
       </button>`;
     }
   });
-  h += `</div><div class="vend-total"><span>Total da loja no dia<small>soma dos vendedores</small></span><span><b>${brl(tv)}</b><small>${nInt(ta)} atend. · ${nInt(tq)} vendas</small><span class="vend-conv tot">Conversão total <b>${ta ? pctN(tq, ta) : '—'}</b></span></span></div>`;
+  h += `</div><div class="vend-total"><span>Total da loja no dia<small>soma dos vendedores</small></span><span><b>${brl(tv)}</b><small>${nInt(ta)} atend. · ${nInt(tq)} vendas${tr ? ` · ${nInt(tr)} ${tr === 1 ? 'retorno' : 'retornos'}` : ''}</small><span class="vend-conv tot">Conversão total <b>${convN(tq, ta, tr)}</b></span></span></div>`;
   return h;
 }
 const callVend = (l, vid, dia, dados) => S.modo === 'loja' ? call('apiLojaVend', S.token, vid, dia, dados)
@@ -803,13 +805,13 @@ const callEquipe = (l, acao, vid, nome) => S.modo === 'gl' ? call('apiGlEquipe',
 function tabelaVendMes(l, m){
   const lista = vendLista(l); if (!lista.length) return '';
   const dias = (l.vend && l.vend.dias) || {}, tot = {};
-  Object.keys(dias).forEach(d => { if (!d.startsWith(m)) return; Object.keys(dias[d]).forEach(id => { const x = dias[d][id], t = tot[id] = tot[id] || { v:0, a:0, q:0, n:0 }; t.v += x.v; t.a += x.a; t.q += x.q; t.n++; }); });
-  const linhas = lista.filter(v => v.ativo || tot[v.id]).map(v => ({ v, t: tot[v.id] || { v:0, a:0, q:0, n:0 } })).sort((a, b) => b.t.v - a.t.v);
+  Object.keys(dias).forEach(d => { if (!d.startsWith(m)) return; Object.keys(dias[d]).forEach(id => { const x = dias[d][id], t = tot[id] = tot[id] || { v:0, a:0, q:0, r:0, n:0 }; t.v += x.v; t.a += x.a; t.q += x.q; t.r += x.r || 0; t.n++; }); });
+  const linhas = lista.filter(v => v.ativo || tot[v.id]).map(v => ({ v, t: tot[v.id] || { v:0, a:0, q:0, r:0, n:0 } })).sort((a, b) => b.t.v - a.t.v);
   if (!linhas.length) return '';
   const sum = linhas.reduce((s, r) => s + r.t.v, 0);
   return `<section class="card"><h2 class="sec-t">Vendedores em ${nomeMesC(m)} <small>quanto cada um vendeu</small></h2>
-    <div class="tbl-wrap"><table><thead><tr><th>Vendedor</th><th>Venda</th><th>% da loja</th><th>Atend.</th><th>Vendas</th><th>Conv.</th><th>Ticket médio</th></tr></thead><tbody>
-    ${linhas.map(({ v, t }) => `<tr><td class="loja">${esc(v.nome)}${v.ativo ? '' : ' <small class="muted">(saiu)</small>'}</td><td><b>${brl(t.v)}</b></td><td>${sum ? pctN(t.v, sum) : '—'}</td><td>${nInt(t.a)}</td><td>${nInt(t.q)}</td><td>${t.a ? pctN(t.q, t.a) : '—'}</td><td>${t.q ? brl(Math.round(t.v / t.q)) : '—'}</td></tr>`).join('')}
+    <div class="tbl-wrap"><table><thead><tr><th>Vendedor</th><th>Venda</th><th>% da loja</th><th>Atend.</th><th>Vendas</th><th>Ret.</th><th>Conv.</th><th>Ticket médio</th></tr></thead><tbody>
+    ${linhas.map(({ v, t }) => `<tr><td class="loja">${esc(v.nome)}${v.ativo ? '' : ' <small class="muted">(saiu)</small>'}</td><td><b>${brl(t.v)}</b></td><td>${sum ? pctN(t.v, sum) : '—'}</td><td>${nInt(t.a)}</td><td>${nInt(t.q)}</td><td>${nInt(t.r)}</td><td>${convN(t.q, t.a, t.r)}</td><td>${t.q ? brl(Math.round(t.v / t.q)) : '—'}</td></tr>`).join('')}
     </tbody></table></div></section>`;
 }
 // equipe: incluir, renomear, tirar e trazer de volta
@@ -843,7 +845,7 @@ function etapaDe(l, d){
   return S.f.etapa || (p == null ? 'parcial' : t == null ? 'fechamento' : 'feito');
 }
 function formPassos(l, min, max, ger){
-  const d = S.f.data, A = l.atend || {}, Q = l.qtd || {};
+  const d = S.f.data, A = l.atend || {}, Q = l.qtd || {}, RT = l.ret || {};
   const parc = (l.parcial || {})[d], tot = l.vendas[d], etapa = etapaDe(l, d);
   const corrigindo = !!S.f.etapa && ((S.f.etapa === 'parcial' && parc != null) || (S.f.etapa === 'fechamento' && tot != null));
   const st1 = parc != null ? 'feito' : 'atual';
@@ -874,6 +876,7 @@ function formPassos(l, min, max, ger){
       <div class="nums">
         <div><label class="lbl" for="f-atend">Atendimentos</label><input class="inp num" id="f-atend" inputmode="numeric" autocomplete="off" value="${S.f.atend ?? ''}" placeholder="0"></div>
         <div><label class="lbl" for="f-qtd">Vendas</label><input class="inp num" id="f-qtd" inputmode="numeric" autocomplete="off" value="${S.f.qtd ?? ''}" placeholder="0"></div>
+        <div><label class="lbl" for="f-ret">Retornos</label><input class="inp num" id="f-ret" inputmode="numeric" autocomplete="off" value="${S.f.ret ?? ''}" placeholder="0"></div>
       </div>
       <button class="btn grande" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Salvando…' : corrigindo ? 'Salvar correção' : 'Fechar o dia'}</button>${cancelar}
     </form>`;
@@ -884,8 +887,8 @@ function formPassos(l, min, max, ger){
       <div class="kpis">
         ${k('Parcial 17h', parc != null ? brl(parc) : '—')}
         ${k('Venda do dia', brl(tot), cotaDia ? `<small class="${dif >= 0 ? 'pos' : 'neg'}">${dif2(dif)}</small>` : '')}
-        ${k('Atendimentos', nInt(A[d]))}${k('Vendas', nInt(Q[d]))}
-        ${k('Conversão', A[d] ? pctN(Q[d] || 0, A[d]) : '—')}${k('Ticket médio', Q[d] ? brl(Math.round(tot / Q[d])) : '—')}
+        ${k('Atendimentos', nInt(A[d]))}${k('Vendas', nInt(Q[d]))}${k('Retornos', nInt(RT[d] || 0))}
+        ${k('Conversão', convN(Q[d], A[d], RT[d]))}${k('Ticket médio', Q[d] ? brl(Math.round(tot / Q[d])) : '—')}
       </div>
       <div class="acoes"><button class="btn sec sm" type="button" data-a="corrigir" data-v="parcial">Corrigir parcial</button><button class="btn sec sm" type="button" data-a="corrigir" data-v="fechamento">Corrigir fechamento</button></div>
     </div>`;
@@ -920,17 +923,20 @@ const dif = (v, txt) => `${ic(v >= 0 ? 'sobe' : 'desce')}${brl(Math.abs(v))} ${v
 const dif2 = v => `${v >= 0 ? '+' : '−'} ${brl(Math.abs(v))} ${v >= 0 ? 'acima' : 'abaixo'} da cota`;
 const nInt = n => n == null ? '—' : Number(n).toLocaleString('pt-BR');
 const pctN = (a, b) => b ? (Math.round(a / b * 1000) / 10).toLocaleString('pt-BR') + '%' : '—';
+// conversão = (vendas + retornos) ÷ (atendimentos + retornos); nunca passa de 100%
+const convN = (q, a, r) => { r = r || 0; const den = (a || 0) + r; if (!den) return '—'; return (Math.round(Math.min(1, ((q || 0) + r) / den) * 1000) / 10).toLocaleString('pt-BR') + '%'; };
 function blocoAtend(c, ref, titulo, soMes){
   const tDia = c.qtdDia ? brl(Math.round((c.vendaDia || 0) / c.qtdDia)) : '—';
   const tMes = c.qtdMes ? brl(Math.round(c.vendQ / c.qtdMes)) : '—';
   const k = (rot, v, sub) => `<div class="kpi"><span class="lbl">${rot}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
   if (soMes) return `<section class="card"><h2 class="sec-t">${titulo || 'Atendimento'} <small>mês inteiro</small></h2><div class="kpis">
-    ${k('Atendimentos', nInt(c.atendMes))}${k('Vendas', nInt(c.qtdMes))}${k('Conversão', pctN(c.qtdMes, c.atendMes))}${k('Ticket médio', tMes)}</div></section>`;
+    ${k('Atendimentos', nInt(c.atendMes))}${k('Vendas', nInt(c.qtdMes))}${k('Retornos', nInt(c.retMes || 0))}${k('Conversão', convN(c.qtdMes, c.atendMes, c.retMes))}${k('Ticket médio', tMes)}</div></section>`;
   return `<section class="card"><h2 class="sec-t">${titulo || 'Atendimento'} <small>dia ${dataBR(ref)} · embaixo, o mês até ${dataBR(ref)}</small></h2><div class="kpis">
     ${k('Parcial 17h', c.parcialDia != null ? brl(c.parcialDia) : '—', c.parcialDia != null ? '' : 'não lançada')}
     ${k('Atendimentos', nInt(c.atendDia), 'mês: ' + nInt(c.atendMes))}
     ${k('Vendas', nInt(c.qtdDia), 'mês: ' + nInt(c.qtdMes))}
-    ${k('Conversão', c.atendDia ? pctN(c.qtdDia || 0, c.atendDia) : '—', 'mês: ' + pctN(c.qtdMes, c.atendMes))}
+    ${k('Retornos', nInt(c.retDia || 0), 'mês: ' + nInt(c.retMes || 0))}
+    ${k('Conversão', convN(c.qtdDia, c.atendDia, c.retDia), 'mês: ' + convN(c.qtdMes, c.atendMes, c.retMes))}
     ${k('Ticket médio', tDia, 'mês: ' + tMes)}
   </div></section>`;
 }
@@ -954,19 +960,19 @@ function painelAtual(l, c, ref){
     ${blocoAtend(c, ref)}`;
 }
 function listaLanc(l, m, c, recolhida){
-  const P = l.parcial || {}, A = l.atend || {}, Q = l.qtd || {};
+  const P = l.parcial || {}, A = l.atend || {}, Q = l.qtd || {}, RT = l.ret || {};
   const dias = Array.from(new Set(Object.keys(l.vendas).concat(Object.keys(P)))).filter(d => d.startsWith(m)).sort().reverse();
   const abre = recolhida ? `<details class="card lanc"><summary>Lançamentos de ${nomeMesC(m)} <small>para corrigir um dia anterior, fale com a gerência</small></summary>` : `<section class="card">
     <h2 class="sec-t">Lançamentos de ${nomeMesC(m)} <small>${m === MES_ATUAL ? 'toque num dia para ver o resumo dele' : 'toque num dia para corrigir'}</small></h2>`;
   return `${abre}
     <div class="tbl-wrap"><table>
-      <thead><tr><th>Dia</th><th>Parcial 17h</th><th>Venda do dia</th><th>Dif. cota</th><th>Atend.</th><th>Vendas</th><th>Conv.</th></tr></thead>
+      <thead><tr><th>Dia</th><th>Parcial 17h</th><th>Venda do dia</th><th>Dif. cota</th><th>Atend.</th><th>Vendas</th><th>Ret.</th><th>Conv.</th></tr></thead>
       <tbody>${dias.length ? dias.map(d => { const v = l.vendas[d], df = v == null ? null : v - c.cotaDia;
         return `<tr ${recolhida ? '' : `class="click" data-dia="${d}"`}><td>${dataBR(d)}</td><td>${P[d] != null ? brl(P[d]) : '—'}</td>
           <td>${v != null ? `<b>${brl(v)}</b>` : '<span class="chip warn">falta fechamento</span>'}</td>
           <td class="${df == null ? '' : df>=0?'pos':'neg'}">${df == null ? '—' : (df>=0?'+':'−') + ' ' + brl(Math.abs(df))}</td>
-          <td>${nInt(A[d])}</td><td>${nInt(Q[d])}</td><td>${A[d] ? pctN(Q[d] || 0, A[d]) : '—'}</td></tr>`; }).join('')
-        : '<tr><td colspan="7" class="vazio">Nenhum lançamento neste mês.</td></tr>'}</tbody>
+          <td>${nInt(A[d])}</td><td>${nInt(Q[d])}</td><td>${nInt(RT[d] || 0)}</td><td>${convN(Q[d], A[d], RT[d])}</td></tr>`; }).join('')
+        : '<tr><td colspan="8" class="vazio">Nenhum lançamento neste mês.</td></tr>'}</tbody>
     </table></div>
   ${recolhida ? '</details>' : '</section>'}`;
 }
@@ -984,14 +990,14 @@ function cardMes(c, titulo, rotulo){
       ${k('Precisa vender por dia', c.falta ? brl(c.porDia) : '—', c.falta ? `nos ${c.restantes} dias que restam` : '')}
       ${k('Cota do dia', brl(c.cotaDia))}
       ${k('Projeção do mês', brl(c.proj), pctTxt(c.projPct) + ' da cota')}
-      ${k('Conversão do mês', pctN(c.qtdMes, c.atendMes), nInt(c.qtdMes) + ' vendas em ' + nInt(c.atendMes) + ' atend.')}
+      ${k('Conversão do mês', convN(c.qtdMes, c.atendMes, c.retMes), nInt(c.qtdMes) + ' vendas em ' + nInt(c.atendMes) + ' atend.' + (c.retMes ? ' + ' + nInt(c.retMes) + ' retornos' : ''))}
       ${k('Ticket médio do mês', c.qtdMes ? brl(Math.round(c.vendQ / c.qtdMes)) : '—')}
     </div>
   </section>`;
 }
 // resumo do dia de uma loja (só leitura), com aviso quando falta lançamento
 function resumoDiaLoja(l, ref){
-  const parc = (l.parcial || {})[ref], tot = l.vendas[ref], A = (l.atend || {})[ref], Q = (l.qtd || {})[ref];
+  const parc = (l.parcial || {})[ref], tot = l.vendas[ref], A = (l.atend || {})[ref], Q = (l.qtd || {})[ref], RT = (l.ret || {})[ref];
   const m = ref.slice(0,7), cotaDia = Math.round(cotaDe(l, m) / diasDe(m)), dif = tot == null ? null : tot - cotaDia;
   const quando = ref === HOJE ? 'hoje' : 'em ' + dataBR(ref);
   const st = parc == null && tot == null ? ['bad', 'alerta', `${esc(l.nome)} não lançou nada ${quando}`, 'Nem a parcial das 17h, nem o fechamento. Avise a loja.']
@@ -1003,8 +1009,8 @@ function resumoDiaLoja(l, ref){
     <div class="kpis">
       ${k('Parcial 17h', parc != null ? brl(parc) : '—')}
       ${k('Venda do dia', tot != null ? brl(tot) : '—', dif != null && cotaDia ? `<small class="${dif >= 0 ? 'pos' : 'neg'}">${dif2(dif)}</small>` : `<small>cota do dia ${brl(cotaDia)}</small>`)}
-      ${k('Atendimentos', nInt(A))}${k('Vendas', nInt(Q))}
-      ${k('Conversão', A ? pctN(Q || 0, A) : '—')}${k('Ticket médio', Q && tot != null ? brl(Math.round(tot / Q)) : '—')}
+      ${k('Atendimentos', nInt(A))}${k('Vendas', nInt(Q))}${k('Retornos', nInt(RT || 0))}
+      ${k('Conversão', convN(Q, A, RT))}${k('Ticket médio', Q && tot != null ? brl(Math.round(tot / Q)) : '—')}
     </div>
   </section>`;
 }
@@ -1105,8 +1111,9 @@ function totais(m, ref){
   const T = cs.reduce((a,x) => { const c=x[1]; return { cota:a.cota+c.cota, cotaDia:a.cotaDia+c.cotaDia, vendaDia:a.vendaDia+(c.vendaDia||0), vendido:a.vendido+c.vendido, falta:a.falta+c.falta, proj:a.proj+c.proj,
     parcialDia: c.parcialDia != null ? (a.parcialDia || 0) + c.parcialDia : a.parcialDia, atendDia: c.atendDia != null ? (a.atendDia || 0) + c.atendDia : a.atendDia,
     qtdDia: c.qtdDia != null ? (a.qtdDia || 0) + c.qtdDia : a.qtdDia, vendaDiaQ: a.vendaDiaQ + (c.qtdDia != null ? (c.vendaDia || 0) : 0),
-    atendMes:a.atendMes+c.atendMes, qtdMes:a.qtdMes+c.qtdMes, vendQ:a.vendQ+c.vendQ }; },
-    {cota:0,cotaDia:0,vendaDia:0,vendido:0,falta:0,proj:0,parcialDia:null,atendDia:null,qtdDia:null,vendaDiaQ:0,atendMes:0,qtdMes:0,vendQ:0});
+    retDia: c.retDia != null ? (a.retDia || 0) + c.retDia : a.retDia,
+    atendMes:a.atendMes+c.atendMes, qtdMes:a.qtdMes+c.qtdMes, retMes:a.retMes+(c.retMes||0), vendQ:a.vendQ+c.vendQ }; },
+    {cota:0,cotaDia:0,vendaDia:0,vendido:0,falta:0,proj:0,parcialDia:null,atendDia:null,qtdDia:null,retDia:null,vendaDiaQ:0,atendMes:0,qtdMes:0,retMes:0,vendQ:0});
   T.pct = T.cota ? T.vendido/T.cota : 0;
   return [cs, T];
 }
@@ -1171,9 +1178,9 @@ function gerRede(){
         <td>${c.vendaDia == null ? '<span class="chip neu">Sem lançamento</span>' : `<span class="${c.diffDia>=0?'pos':'neg'}">${brl(c.vendaDia)}</span>`}</td>
         <td>${brl(c.cotaDia)}</td><td>${brl(c.vendido)}</td><td>${brl(c.cota)}</td><td>${brl(c.falta)}</td>
         <td><b>${pctTxt(c.pct)}</b></td><td><span class="chip ${c.status[0]}">${c.status[1]}</span></td>
-        <td>${nInt(c.atendDia)}</td><td>${nInt(c.qtdDia)}</td><td>${c.atendDia ? pctN(c.qtdDia || 0, c.atendDia) : '—'}</td><td>${c.qtdDia ? brl(Math.round((c.vendaDia || 0) / c.qtdDia)) : '—'}</td></tr>`; }).join('')}</tbody>
+        <td>${nInt(c.atendDia)}</td><td>${nInt(c.qtdDia)}</td><td>${convN(c.qtdDia, c.atendDia, c.retDia)}</td><td>${c.qtdDia ? brl(Math.round((c.vendaDia || 0) / c.qtdDia)) : '—'}</td></tr>`; }).join('')}</tbody>
       <tfoot><tr><td>Total</td><td>${brl(T.vendaDia)}</td><td>${brl(T.cotaDia)}</td><td>${brl(T.vendido)}</td><td>${brl(T.cota)}</td><td>${brl(T.falta)}</td><td>${pctTxt(T.pct)}</td><td></td>
-        <td>${nInt(T.atendDia)}</td><td>${nInt(T.qtdDia)}</td><td>${T.atendDia ? pctN(T.qtdDia || 0, T.atendDia) : '—'}</td><td>${T.qtdDia ? brl(Math.round(T.vendaDiaQ / T.qtdDia)) : '—'}</td></tr></tfoot>
+        <td>${nInt(T.atendDia)}</td><td>${nInt(T.qtdDia)}</td><td>${convN(T.qtdDia, T.atendDia, T.retDia)}</td><td>${T.qtdDia ? brl(Math.round(T.vendaDiaQ / T.qtdDia)) : '—'}</td></tr></tfoot>
     </table></div>
   </section>
   <section class="card">
@@ -1218,7 +1225,7 @@ function gerResumo(){
     <div class="kpis">
       <div class="kpi"><span class="lbl">Atendimentos</span><b>${nInt(T.atendMes)}</b></div>
       <div class="kpi"><span class="lbl">Vendas</span><b>${nInt(T.qtdMes)}</b></div>
-      <div class="kpi"><span class="lbl">Conversão</span><b>${pctN(T.qtdMes, T.atendMes)}</b></div>
+      <div class="kpi"><span class="lbl">Conversão</span><b>${convN(T.qtdMes, T.atendMes, T.retMes)}</b></div>
       <div class="kpi"><span class="lbl">Ticket médio</span><b>${T.qtdMes ? brl(Math.round(T.vendQ / T.qtdMes)) : '—'}</b></div>
     </div>
   </section>
@@ -1230,9 +1237,9 @@ function gerResumo(){
         <td class="loja">${esc(l.nome)}</td><td>${brl(c.vendido)}</td><td>${brl(c.cota)}</td>
         <td class="${d>=0?'pos':'neg'}">${d>=0?'+':'−'} ${brl(Math.abs(d))}</td><td><b>${pctTxt(c.pct)}</b></td><td>${c.diasLanc} de ${DIAS}</td>
         <td><span class="chip ${c.status[0]}">${c.status[1]}</span></td>
-        <td>${nInt(c.atendMes)}</td><td>${nInt(c.qtdMes)}</td><td>${pctN(c.qtdMes, c.atendMes)}</td><td>${c.qtdMes ? brl(Math.round(c.vendQ / c.qtdMes)) : '—'}</td></tr>`; }).join('')}</tbody>
+        <td>${nInt(c.atendMes)}</td><td>${nInt(c.qtdMes)}</td><td>${convN(c.qtdMes, c.atendMes, c.retMes)}</td><td>${c.qtdMes ? brl(Math.round(c.vendQ / c.qtdMes)) : '—'}</td></tr>`; }).join('')}</tbody>
       <tfoot><tr><td>Rede</td><td>${brl(T.vendido)}</td><td>${brl(T.cota)}</td><td class="${res>=0?'pos':'neg'}">${res>=0?'+':'−'} ${brl(Math.abs(res))}</td><td>${pctTxt(T.pct)}</td><td></td><td></td>
-        <td>${nInt(T.atendMes)}</td><td>${nInt(T.qtdMes)}</td><td>${pctN(T.qtdMes, T.atendMes)}</td><td>${T.qtdMes ? brl(Math.round(T.vendQ / T.qtdMes)) : '—'}</td></tr></tfoot>
+        <td>${nInt(T.atendMes)}</td><td>${nInt(T.qtdMes)}</td><td>${convN(T.qtdMes, T.atendMes, T.retMes)}</td><td>${T.qtdMes ? brl(Math.round(T.vendQ / T.qtdMes)) : '—'}</td></tr></tfoot>
     </table></div>
   </section>`;
 }
@@ -1470,7 +1477,7 @@ document.addEventListener('click', async e => {
     if (k === 'sair') { S.gerOk = false; S.senha = ''; S.mes = ''; S.gv = 'rede'; store.del('cota_senha'); S.erroSenha = ''; D = null; S.modo = 'inicio'; render(); }
     if (k === 'corrigir') {
       const l = S.modo === 'loja' ? D.lojas[0] : lojaById(S.gv), d = S.f.data, fech = a.dataset.v === 'fechamento';
-      S.f = { data: d, etapa: a.dataset.v, valor: (fech ? l.vendas[d] : (l.parcial || {})[d]) || 0, atend: fech ? ((l.atend || {})[d] ?? '') : '', qtd: fech ? ((l.qtd || {})[d] ?? '') : '' };
+      S.f = { data: d, etapa: a.dataset.v, valor: (fech ? l.vendas[d] : (l.parcial || {})[d]) || 0, atend: fech ? ((l.atend || {})[d] ?? '') : '', qtd: fech ? ((l.qtd || {})[d] ?? '') : '', ret: fech ? ((l.ret || {})[d] ?? '') : '' };
       S.msg = ''; render(); const i = document.getElementById('f-valor'); if (i) i.focus(); return;
     }
     if (k === 'migrar-fb') {
@@ -1488,7 +1495,7 @@ document.addEventListener('click', async e => {
     }
     if (k === 'vend-abrir') {
       const l = S.modo === 'loja' ? D.lojas[0] : lojaById(S.gv), x = vendDia(l, S.f.data)[+a.dataset.vid];
-      S.vsel = +a.dataset.vid; S.f = { data: S.f.data, etapa: S.f.etapa, valor: x ? x.v : 0, atend: x ? x.a : '', qtd: x ? x.q : '' }; S.msg = '';
+      S.vsel = +a.dataset.vid; S.f = { data: S.f.data, etapa: S.f.etapa, valor: x ? x.v : 0, atend: x ? x.a : '', qtd: x ? x.q : '', ret: x ? (x.r || 0) : '' }; S.msg = '';
       render(); const i = document.getElementById('f-valor'); if (i) { i.focus(); i.dataset.novo = x ? '1' : ''; } return;
     }
     if (k === 'vend-fechar') { S.vsel = null; S.f = { data: S.f.data, etapa: S.f.etapa, valor: 0 }; render(); return; }
@@ -1591,12 +1598,12 @@ document.addEventListener('submit', async e => {
     const l = S.modo === 'loja' ? D.lojas[0] : lojaById(+f.dataset.loja);
     const tipo = f.dataset.tipo, fech = tipo === 'fechamento';
     S.f.valor = S.f.valor || 0;   // zero é permitido (a loja pode não ter vendido nada); o app pede confirmação
-    const atend = fech ? parseInt(S.f.atend, 10) : null, qtd = fech ? parseInt(S.f.qtd, 10) : null;
+    const atend = fech ? parseInt(S.f.atend, 10) : null, qtd = fech ? parseInt(S.f.qtd, 10) : null, ret = fech ? (parseInt(S.f.ret, 10) || 0) : null;
     if (fech && isNaN(atend)) { toast('Digite o número de atendimentos do dia.'); document.getElementById('f-atend').focus(); return; }
     if (fech && isNaN(qtd)) { toast('Digite o número de vendas do dia.'); document.getElementById('f-qtd').focus(); return; }
-    if (!(await conferirVenda(l, S.f.data, S.f.valor, tipo, atend, qtd))) { const i = document.getElementById('f-valor'); if (i) i.focus(); return; }
+    if (!(await conferirVenda(l, S.f.data, S.f.valor, tipo, atend, qtd, ret))) { const i = document.getElementById('f-valor'); if (i) i.focus(); return; }
     const dia = S.f.data, valor = S.f.valor, era = fech ? l.vendas[dia] : (l.parcial || {})[dia];
-    const dados = { tipo, valor, atend, qtd };
+    const dados = { tipo, valor, atend, qtd, ret };
     S.ocupado = true; render();
     try {
       usar(S.modo === 'loja' ? await call('apiLojaLancar', S.token, dia, dados)
@@ -1606,29 +1613,29 @@ document.addEventListener('submit', async e => {
       const nome = fech ? 'Fechamento' : 'Parcial das 17h';
       if (!fech && era == null) { S.msg = `Parcial lançada: ${brl(valor)}. Agora, no fim do dia, faça o fechamento.`; S.ocupado = false; render(); return; }
       S.msg = era != null && era !== valor ? `${nome} de ${dataBR(dia)} trocado: ${brl(era)} → ${brl(valor)}.`
-        : `${nome} lançado: ${brl(valor)} em ${dataBR(dia)}${fech ? ` · ${atend} atendimentos · ${qtd} vendas` : ''}.`;
+        : `${nome} lançado: ${brl(valor)} em ${dataBR(dia)}${fech ? ` · ${atend} atendimentos · ${qtd} vendas${ret ? ` · ${ret} retornos` : ''}` : ''}.`;
     } catch(er) { toast(msgErro(er)[1]); }
     S.ocupado = false; render();
   }
   if (f.id === 'form-vend') {
     const l = S.modo === 'loja' ? D.lojas[0] : lojaById(+f.dataset.loja), vid = +f.dataset.vid, v = vendLista(l).find(x => x.id === vid);
-    const dia = S.f.data, valor = S.f.valor || 0, atend = parseInt(S.f.atend, 10), qtd = parseInt(S.f.qtd, 10), era = vendDia(l, dia)[vid];
+    const dia = S.f.data, valor = S.f.valor || 0, atend = parseInt(S.f.atend, 10), qtd = parseInt(S.f.qtd, 10), ret = parseInt(S.f.ret, 10) || 0, era = vendDia(l, dia)[vid];
     if (isNaN(atend)) { toast('Digite os atendimentos de ' + v.nome + '.'); document.getElementById('f-atend').focus(); return; }
     if (isNaN(qtd)) { toast('Digite as vendas de ' + v.nome + '.'); document.getElementById('f-qtd').focus(); return; }
     const av = [];
-    if (qtd > atend) av.push(`Há mais vendas (${qtd}) do que atendimentos (${atend}).`);
+    if (qtd > atend + ret) av.push(`Há mais vendas (${qtd}) do que atendimentos e retornos somados (${atend + ret}).`);
     if (valor === 0) av.push(`Valor zerado: confirme que ${esc(v.nome)} não vendeu nada em ${dataBR(dia)}.`);
     const lista = av.map(x => `<div class="alerta warn">${x}</div>`).join('');
-    if (era && (era.v !== valor || era.a !== atend || era.q !== qtd)) {
+    if (era && (era.v !== valor || era.a !== atend || era.q !== qtd || (era.r || 0) !== ret)) {
       if (!(await confirmar({ titulo: `Trocar a venda de ${esc(v.nome)} em ${dataBR(dia)}?`,
-        corpo: `<div class="troca"><div><small>Lançado</small><b>${brl(era.v)}</b><small>${era.a} atend. · ${era.q} vendas</small></div><span class="seta">${ic('seta')}</span><div><small>Novo</small><b>${brl(valor)}</b><small>${atend} atend. · ${qtd} vendas</small></div></div>${lista}`,
+        corpo: `<div class="troca"><div><small>Lançado</small><b>${brl(era.v)}</b><small>${era.a} atend. · ${era.q} vendas · ${era.r || 0} ret.</small></div><span class="seta">${ic('seta')}</span><div><small>Novo</small><b>${brl(valor)}</b><small>${atend} atend. · ${qtd} vendas · ${ret} ret.</small></div></div>${lista}`,
         sim: 'Sim, trocar', nao: 'Não, manter' }))) return;
     } else if (av.length && !(await confirmar({ titulo: 'Confira os números', corpo: lista + '<p>Está tudo certo?</p>', sim: 'Sim, está certo', nao: 'Corrigir' }))) return;
     S.ocupado = true; render();
     try {
-      usar(await callVend(l, vid, dia, { valor, atend, qtd }));
+      usar(await callVend(l, vid, dia, { valor, atend, qtd, ret }));
       S.vsel = null; S.f = { data: dia, etapa: S.f.etapa, valor: 0 };
-      S.msg = era ? `Venda de ${v.nome} em ${dataBR(dia)} corrigida: ${brl(valor)}.` : `Venda de ${v.nome} lançada: ${brl(valor)} · ${atend} ${atend === 1 ? 'atendimento' : 'atendimentos'} · ${qtd} ${qtd === 1 ? 'venda' : 'vendas'}.`;
+      S.msg = era ? `Venda de ${v.nome} em ${dataBR(dia)} corrigida: ${brl(valor)}.` : `Venda de ${v.nome} lançada: ${brl(valor)} · ${atend} ${atend === 1 ? 'atendimento' : 'atendimentos'} · ${qtd} ${qtd === 1 ? 'venda' : 'vendas'}${ret ? ` · ${ret} ${ret === 1 ? 'retorno' : 'retornos'}` : ''}.`;
     } catch(er) { toast(msgErro(er)[1]); }
     S.ocupado = false; render(); return;
   }
@@ -1755,7 +1762,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('input', e => {
   const el = e.target;
-  if (el.id === 'f-atend' || el.id === 'f-qtd') { const v = el.value.replace(/\D/g, '').slice(0, 5); el.value = v; S.f[el.id === 'f-atend' ? 'atend' : 'qtd'] = v; }
+  if (el.id === 'f-atend' || el.id === 'f-qtd' || el.id === 'f-ret') { const v = el.value.replace(/\D/g, '').slice(0, 5); el.value = v; S.f[el.id === 'f-atend' ? 'atend' : el.id === 'f-qtd' ? 'qtd' : 'ret'] = v; }
 });
 document.addEventListener('change', e => {
   const el = e.target;
