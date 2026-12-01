@@ -15,6 +15,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>try{var t=localStorage.getItem('vl_tema'),f=localStorage.getItem('vl_letra');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;if(f==='grande')document.documentElement.dataset.letra='grande';}catch(e){}</script>
 <script src="config.js"></script>
+<script src="firebase-config.js"></script>
+<script src="fb.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
@@ -460,6 +462,41 @@ body:has(nav.tabs) #toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   #toast{transition:opacity 200ms ease;transform:translate(-50%,0)}
   .regua .fill,details.lanc summary::after{transition:none}
 }
+/* vendedores */
+.vend-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.vend-cab b{font-size:17px}
+.vend-lista{display:flex;flex-direction:column;gap:8px}
+.vend-linha{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n c" "v v";gap:2px 10px;align-items:center;text-align:left;
+  min-height:60px;padding:10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);transition:transform 140ms var(--ease-out),background-color 160ms ease}
+.vend-linha:active{transform:scale(.98)}
+.vend-linha .vend-nome{grid-area:n;font-weight:700;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vend-linha .chip{grid-area:c}
+.vend-linha .vend-v{grid-area:v;display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.vend-linha .vend-v b{color:var(--ink);font-size:16px}
+.vend-nome small{font-weight:500;color:var(--muted)}
+.vend-conv{white-space:nowrap;display:inline-flex;align-items:baseline;gap:4px;padding:2px 8px;border-radius:999px;background:var(--brand-soft,var(--track));color:var(--brand-ink,var(--ink));font-size:12px;font-weight:600}
+.vend-conv b{font-size:13px;color:inherit}
+.vend-total .vend-conv{align-self:flex-end;margin-top:4px;font-size:13px}
+.vend-total .vend-conv b{font-size:15px}
+.vend-form{display:flex;flex-direction:column;gap:10px;padding:14px;border:1.5px solid var(--brand,var(--line));border-radius:16px;background:var(--surface)}
+.vend-form .vend-nome{font-size:17px}
+.vend-form .acoes{margin-top:2px}
+.vend-total{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 2px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.vend-total span{display:flex;flex-direction:column}
+.vend-total span:last-child{text-align:right}
+.vend-total b{font-size:20px}
+.vend-total small{color:var(--muted);font-size:13px}
+.eq-lista{display:flex;flex-direction:column}
+.eq-linha{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--rule,var(--line))}
+.eq-nome{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eq-acoes{display:flex;gap:16px;flex:none}
+.eq-acoes .lnk,.eq-linha > .lnk{min-height:44px;display:inline-flex;align-items:center}
+.eq-edit{gap:8px;padding:6px 0}
+.eq-edit .inp{flex:1;min-width:0}
+.eq-add{display:flex;gap:8px;margin-top:12px}
+.eq-add .inp{flex:1;min-width:0}
+.eq-fora{margin-top:12px}
+.eq-fora summary{cursor:pointer;color:var(--muted);font-weight:600;min-height:44px;display:flex;align-items:center}
 /* gerente da loja: dias pendentes */
 .pend{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
 .pend-dia{min-height:56px;border:1px solid var(--warn-line,var(--line));background:var(--warn-soft);color:var(--warn-ink,var(--warn));border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
@@ -489,7 +526,7 @@ body:has(nav.tabs) #toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
-(function(){
+(async function(){
 'use strict';
 /* ---------- qual tela abrir ----------
    Link com ?loja=CÓDIGO abre a tela daquela loja e o aparelho passa a lembrar dela
@@ -537,7 +574,7 @@ const bandaEntrada = (titulo, sub) => `<header class="band welcome home"><div cl
 const bandaFluxo = (voltar, titulo, sub) => `<header class="band welcome flow"><div class="band-in"><div class="row"><button class="linkbtn round" type="button" data-a="${voltar}" aria-label="Voltar">${ic('esq')}</button><img class="bmark" src="${MARK}" alt="">${BTN_MENU('menu-btn')}</div><h1>${titulo}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}</div></header>`;
 
 /* ---------- ajustes (três tracinhos) ---------- */
-const VERSAO = 'v19';
+const VERSAO = 'v22';
 const BTN_MENU = (cls) => `<button class="linkbtn round ${cls || ''}" type="button" data-a="menu" aria-label="Ajustes">${ic('menu')}</button>`;
 const pref = { get(k, d){ try { return localStorage.getItem(k) || d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(_){} } };
 function aplicarPrefs(){
@@ -583,6 +620,15 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.q
 /* ---------- conversa com a planilha ---------- */
 async function call(fn){
   const args = Array.prototype.slice.call(arguments,1);
+  if (window.VL_MODO === 'fb' && window.VL_API) {
+    const f = window.VL_API.api[fn];
+    if (!f) throw new Error('FUNCAO_INVALIDA');
+    try { return await f.apply(null, args); }
+    catch(e) { const m = String((e && e.message) || e); throw new Error(/^[A-Z_]+$/.test(m) ? m : 'REDE'); }
+  }
+  return callPlanilha(fn, args);
+}
+async function callPlanilha(fn, args){
   let r;
   try { r = await fetch(API, { method:'POST', body: JSON.stringify({ fn: fn, args: args }) }); }
   catch(e) { throw new Error('REDE'); }
@@ -601,6 +647,13 @@ const ERROS = {
   BLOQUEADO:'Muitas tentativas erradas. Espere 10 minutos ou peça a senha à gerência.', PIN_FORMATO:'A senha da loja precisa ter exatamente 4 números.', SEM_PARCIAL:'Lance primeiro a parcial das 17h deste dia.', NUMEROS_INVALIDOS:'Confira os números de atendimentos e vendas.', NOME_VAZIO:'Digite o nome da loja.'
 };
 Object.assign(ERROS, {
+  ATUALIZE_APP:'O app está desatualizado. Toque nos três tracinhos e em "Buscar versão nova".',
+  JA_MIGRADO:'Os dados já estão no Firebase. Feche e abra o app.', FIREBASE_OCUPADO:'O Firebase já foi iniciado com outra senha da gerência. Fale com o suporte.',
+  SEM_PERMISSAO:'Sem permissão para gravar. Saia e entre de novo.', FIREBASE_INVALIDO:'Os dados do Firebase (firebase-config.js) estão incompletos.',
+  MES_INVALIDO:'Mês inválido.',
+  USE_VENDEDORES:'Esta loja tem equipe: cada vendedor lança a própria venda e o total do dia é a soma.',
+  VEND_INVALIDO:'Esse vendedor não está mais nesta loja. Toque em Atualizar.', VEND_NOME_REPETIDO:'Já existe um vendedor com esse nome nesta loja.',
+  VEND_COM_VENDAS:'Esse vendedor já tem vendas lançadas.', ACAO_INVALIDA:'Ação inválida.',
   FUNCAO_INVALIDA:'A planilha ainda está com o código antigo. No Apps Script: Implantar > Gerenciar implantações > lápis > Versão: Nova versão > Implantar.',
   RESPOSTA_INVALIDA:'A planilha respondeu com erro. Confira se o Código.gs foi colado inteiro, salve e publique uma Nova versão.',
   LOJA_INVALIDA:'Essa loja não existe mais. Toque em Atualizar.',
@@ -615,7 +668,7 @@ function msgErro(e){
 
 /* ---------- estado ---------- */
 let D = null, HOJE = '', MES_ATUAL = '';
-const S = { lista:null, lojaEsc:null, pinErro:'', modo: BOOT.modo, token: BOOT.token, senha: '', gerOk:false, glToken:'', alvo:'loja', mes:'', ref:'', gv:'rede', f:{data:'',valor:0}, msg:'', erroSenha:'', ocupado:false, ultima:'' };
+const S = { lista:null, lojaEsc:null, pinErro:'', modo: BOOT.modo, token: BOOT.token, senha: '', gerOk:false, glToken:'', alvo:'loja', vsel:null, vedit:null, mes:'', ref:'', gv:'rede', f:{data:'',valor:0}, msg:'', erroSenha:'', ocupado:false, ultima:'' };
 const view = document.getElementById('view');
 function usar(d){
   D = d; HOJE = d.hoje; MES_ATUAL = d.mesAtual; S.mes = d.mes;
@@ -709,6 +762,69 @@ async function conferirVenda(l, data, novo, tipo, atend, qtd){
   return true;
 }
 
+/* ---------- vendedores ---------- */
+const vendLista = l => (l.vend && l.vend.lista) || [];
+const vendAtivos = l => vendLista(l).filter(v => v.ativo);
+const vendDia = (l, d) => (l.vend && l.vend.dias && l.vend.dias[d]) || {};
+function painelVend(l, d){
+  const vd = vendDia(l, d), ativos = vendAtivos(l);
+  const lista = vendLista(l).filter(v => v.ativo || vd[v.id]);
+  const feitos = ativos.filter(v => vd[v.id]).length;
+  let tv = 0, ta = 0, tq = 0; Object.values(vd).forEach(x => { tv += x.v; ta += x.a; tq += x.q; });
+  let h = `<div class="vend-cab"><b>Venda por vendedor</b><span class="chip ${feitos === ativos.length ? 'ok' : 'warn'}">${feitos} de ${ativos.length} lançaram</span></div><div class="vend-lista">`;
+  lista.forEach(v => {
+    const x = vd[v.id];
+    if (S.vsel === v.id) {
+      h += `<form id="form-vend" class="vend-form" data-vid="${v.id}" data-loja="${l.id}" novalidate>
+        <b class="vend-nome">${esc(v.nome)}</b>
+        <label class="lbl" for="f-valor">Venda de ${esc(v.nome)} no dia</label>
+        <div class="money grande"><span>R$</span><input id="f-valor" inputmode="numeric" autocomplete="off" value="${brlN(S.f.valor)}"></div>
+        <div class="nums">
+          <div><label class="lbl" for="f-atend">Atendimentos</label><input class="inp num" id="f-atend" inputmode="numeric" autocomplete="off" value="${S.f.atend ?? ''}" placeholder="0"></div>
+          <div><label class="lbl" for="f-qtd">Vendas</label><input class="inp num" id="f-qtd" inputmode="numeric" autocomplete="off" value="${S.f.qtd ?? ''}" placeholder="0"></div>
+        </div>
+        <div class="acoes"><button class="btn" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Salvando…' : x ? 'Salvar correção' : 'Lançar venda'}</button><button class="btn ghost" type="button" data-a="vend-fechar">Cancelar</button></div>
+      </form>`;
+    } else {
+      h += `<button class="vend-linha" type="button" data-a="vend-abrir" data-vid="${v.id}">
+        <span class="vend-nome">${esc(v.nome)}${v.ativo ? '' : ' <small>(fora da equipe)</small>'}</span>
+        ${x ? `<span class="vend-v"><b>${brl(x.v)}</b><small>${nInt(x.a)} atend. · ${nInt(x.q)} ${x.q === 1 ? 'venda' : 'vendas'}</small><span class="vend-conv">Conversão <b>${x.a ? pctN(x.q, x.a) : '—'}</b></span></span><span class="chip ok">${ic('certo')}Lançou</span>`
+            : `<span class="vend-v"><small>Toque para lançar</small></span><span class="chip warn">Falta</span>`}
+      </button>`;
+    }
+  });
+  h += `</div><div class="vend-total"><span>Total da loja no dia<small>soma dos vendedores</small></span><span><b>${brl(tv)}</b><small>${nInt(ta)} atend. · ${nInt(tq)} vendas</small><span class="vend-conv tot">Conversão total <b>${ta ? pctN(tq, ta) : '—'}</b></span></span></div>`;
+  return h;
+}
+const callVend = (l, vid, dia, dados) => S.modo === 'loja' ? call('apiLojaVend', S.token, vid, dia, dados)
+  : S.modo === 'gl' ? call('apiGlVend', S.glToken, vid, dia, dados, S.mes) : call('apiGerVend', S.senha, l.id, vid, dia, dados, S.mes);
+const callEquipe = (l, acao, vid, nome) => S.modo === 'gl' ? call('apiGlEquipe', S.glToken, acao, vid, nome, S.mes) : call('apiGerEquipe', S.senha, l.id, acao, vid, nome, S.mes);
+// vendas de cada vendedor no mês
+function tabelaVendMes(l, m){
+  const lista = vendLista(l); if (!lista.length) return '';
+  const dias = (l.vend && l.vend.dias) || {}, tot = {};
+  Object.keys(dias).forEach(d => { if (!d.startsWith(m)) return; Object.keys(dias[d]).forEach(id => { const x = dias[d][id], t = tot[id] = tot[id] || { v:0, a:0, q:0, n:0 }; t.v += x.v; t.a += x.a; t.q += x.q; t.n++; }); });
+  const linhas = lista.filter(v => v.ativo || tot[v.id]).map(v => ({ v, t: tot[v.id] || { v:0, a:0, q:0, n:0 } })).sort((a, b) => b.t.v - a.t.v);
+  if (!linhas.length) return '';
+  const sum = linhas.reduce((s, r) => s + r.t.v, 0);
+  return `<section class="card"><h2 class="sec-t">Vendedores em ${nomeMesC(m)} <small>quanto cada um vendeu</small></h2>
+    <div class="tbl-wrap"><table><thead><tr><th>Vendedor</th><th>Venda</th><th>% da loja</th><th>Atend.</th><th>Vendas</th><th>Conv.</th><th>Ticket médio</th></tr></thead><tbody>
+    ${linhas.map(({ v, t }) => `<tr><td class="loja">${esc(v.nome)}${v.ativo ? '' : ' <small class="muted">(saiu)</small>'}</td><td><b>${brl(t.v)}</b></td><td>${sum ? pctN(t.v, sum) : '—'}</td><td>${nInt(t.a)}</td><td>${nInt(t.q)}</td><td>${t.a ? pctN(t.q, t.a) : '—'}</td><td>${t.q ? brl(Math.round(t.v / t.q)) : '—'}</td></tr>`).join('')}
+    </tbody></table></div></section>`;
+}
+// equipe: incluir, renomear, tirar e trazer de volta
+function cardEquipe(l){
+  const ativos = vendAtivos(l), fora = vendLista(l).filter(v => !v.ativo);
+  return `<section class="card" id="equipe"><h2 class="sec-t">Equipe de vendas <small>${ativos.length} ${ativos.length === 1 ? 'vendedor' : 'vendedores'}</small></h2>
+    <p class="muted" style="margin:0 0 12px">${ativos.length ? 'Cada vendedor lança a própria venda, os atendimentos e as vendas. O total do dia da loja é a soma de todos.' : 'Sem vendedores cadastrados, a loja lança o total do dia como sempre. Ao incluir vendedores, cada um passa a lançar o seu e a loja fica com a soma.'}</p>
+    <div class="eq-lista">${ativos.map(v => S.vedit === v.id
+      ? `<form class="eq-linha eq-edit" id="form-vnome" data-vid="${v.id}" data-loja="${l.id}"><input class="inp" id="vnome" value="${esc(v.nome)}" maxlength="40" aria-label="Novo nome"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="vend-ren-cancel">Cancelar</button></form>`
+      : `<div class="eq-linha"><span class="eq-nome">${esc(v.nome)}</span><span class="eq-acoes"><button class="lnk" type="button" data-a="vend-ren" data-vid="${v.id}">Renomear</button><button class="lnk dng-lnk" type="button" data-a="vend-tirar" data-vid="${v.id}" data-loja="${l.id}">Tirar</button></span></div>`).join('')}</div>
+    <form class="eq-add" id="form-vadd" data-loja="${l.id}"><input class="inp" id="vadd" maxlength="40" placeholder="Nome do vendedor" aria-label="Nome do novo vendedor" autocomplete="off"><button class="btn sm" type="submit">Incluir</button></form>
+    ${fora.length ? `<details class="eq-fora"><summary>Fora da equipe (${fora.length})</summary>${fora.map(v => `<div class="eq-linha"><span class="eq-nome muted">${esc(v.nome)}</span><button class="lnk" type="button" data-a="vend-volta" data-vid="${v.id}" data-loja="${l.id}">Voltar para a equipe</button></div>`).join('')}</details>` : ''}
+  </section>`;
+}
+
 /* ---------- pedaços de tela ---------- */
 function chipDia(c){
   if (c.vendaDia == null) return c.parcialDia != null ? `<span class="chip warn">Parcial 17h: ${brl(c.parcialDia)} · falta o fechamento</span>` : `<span class="chip neu">Sem lançamento</span>`;
@@ -731,21 +847,26 @@ function formPassos(l, min, max, ger){
   const parc = (l.parcial || {})[d], tot = l.vendas[d], etapa = etapaDe(l, d);
   const corrigindo = !!S.f.etapa && ((S.f.etapa === 'parcial' && parc != null) || (S.f.etapa === 'fechamento' && tot != null));
   const st1 = parc != null ? 'feito' : 'atual';
-  const st2 = tot != null ? 'feito' : (parc != null || etapa === 'fechamento') ? 'atual' : 'bloq';
+  const equipe = vendAtivos(l), comVend = equipe.length > 0, vd = vendDia(l, d);
+  const todosLancaram = comVend && equipe.every(v => vd[v.id]);
+  const st2 = (comVend ? (tot != null && todosLancaram) : tot != null) ? 'feito' : (parc != null || etapa === 'fechamento') ? 'atual' : 'bloq';
   const cancelar = corrigindo ? `<button class="btn ghost" type="button" data-a="cancelar-correcao">Cancelar</button>` : '';
   const dinheiro = `<div class="money grande"><span>R$</span><input id="f-valor" inputmode="numeric" autocomplete="off" value="${brlN(S.f.valor)}"></div>`;
   let h = `<div class="dia-hdr"><div><span class="lbl">${esc(l.nome)}</span><b class="dia-t">${d === HOJE ? 'Hoje, ' : ''}${dataBR(d)}</b></div>
       ${ger ? `<input class="inp dia-inp" type="date" id="f-data" value="${d}" min="${min}" max="${max}" aria-label="Escolher o dia">` : ''}</div>
     <ol class="passos">
       <li class="${st1}"><span>${st1 === 'feito' ? ic('certo') : '1'}</span>Parcial das 17h</li>
-      <li class="${st2}"><span>${st2 === 'feito' ? ic('certo') : '2'}</span>Fechamento do dia</li>
+      <li class="${st2}"><span>${st2 === 'feito' ? ic('certo') : '2'}</span>${comVend ? 'Vendedores' : 'Fechamento do dia'}</li>
     </ol>`;
   if (etapa === 'parcial') {
     h += `<form id="form-venda" class="passo" data-loja="${l.id}" data-tipo="parcial" novalidate>
       <label class="lbl" for="f-valor">Quanto a loja vendeu até as 17h?</label>${dinheiro}
       <button class="btn grande" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Salvando…' : corrigindo ? 'Salvar correção' : 'Lançar parcial'}</button>${cancelar}
-      ${ger && parc == null && tot == null ? `<button class="lnk" type="button" data-a="so-fechamento">Lançar só o fechamento (sem parcial)</button>` : ''}
+      ${ger && parc == null && tot == null ? `<button class="lnk" type="button" data-a="so-fechamento">${comVend ? 'Lançar só os vendedores (sem parcial)' : 'Lançar só o fechamento (sem parcial)'}</button>` : ''}
     </form>`;
+  } else if (comVend) {
+    h += `${parc != null ? `<p class="feito-linha"><span>${ic('certo')}Parcial das 17h: <b>${brl(parc)}</b></span><button class="lnk" type="button" data-a="corrigir" data-v="parcial">Corrigir</button></p>` : ''}
+      ${painelVend(l, d)}`;
   } else if (etapa === 'fechamento') {
     h += `${parc != null && !corrigindo ? `<p class="feito-linha"><span>${ic('certo')}Parcial das 17h: <b>${brl(parc)}</b></span><button class="lnk" type="button" data-a="corrigir" data-v="parcial">Corrigir</button></p>` : ''}
     <form id="form-venda" class="passo" data-loja="${l.id}" data-tipo="fechamento" novalidate>
@@ -1139,7 +1260,9 @@ function gerLoja(l){
     </section>`;
     h += blocoAtend(c, null, 'Atendimento', true);
   }
+  h += tabelaVendMes(l, m);
   h += listaLanc(l, m, c);
+  h += cardEquipe(l);
   h += `<details class="editar" id="editar" ${S.editAberto ? 'open' : ''}><summary>${ic('lapis')}${S.modo === 'gl' ? 'Lançar ou corrigir um dia' : 'Lançar, corrigir ou apagar'}</summary>
     <div class="card loja-acao">${formPassos(l, m + '-01', max, true)}</div></details>`;
   return h;
@@ -1175,9 +1298,18 @@ function gerCotas(){
     <div class="links">${inativas.map(l => `<div class="lr-inativa"><b>${esc(l.nome)}</b><span class="acoes" style="margin:0"><button class="btn sec sm" data-a="reativar" data-id="${l.id}" type="button">Reativar</button><button class="btn ghost sm dng-lnk" data-a="excluir-loja" data-id="${l.id}" type="button">Excluir</button></span></div>`).join('')}</div>
   </section>` : ''}`;
 }
+function cardFirebase(){
+  if (window.VL_MODO === 'fb') return `<p class="ok-msg" style="margin:0">Os dados ficam no Firebase. A planilha recebe uma cópia de segurança a cada hora e antes do e-mail das 22h30.</p>`;
+  if (!window.VL_API) return '';
+  return `<section class="card fb-mig"><h2 class="sec-t">Passar os dados para o Firebase</h2>
+    <p class="muted" style="margin:0 0 12px">O Firebase deixa o app mais rápido e estável. Todas as lojas, cotas, vendas, vendedores e senhas são copiados. A planilha continua como cópia de segurança e o e-mail das 22h30 continua igual. Ninguém precisa reinstalar o app nem trocar de senha.</p>
+    <p class="aviso" style="margin:0 0 12px">Faça isso uma vez só, com o app atualizado nas lojas. Leva menos de um minuto.</p>
+    <button class="btn" type="button" data-a="migrar-fb">Passar para o Firebase</button>
+    ${S.migrando ? `<p class="nota" id="mig-msg">${esc(S.migrando)}</p>` : ''}</section>`;
+}
 function gerAjustes(){
   const base = BASE;
-  return `<section class="card">
+  return cardFirebase() + `<section class="card">
     <h2 class="sec-t">Acesso das lojas</h2>
     <p class="muted" style="margin:0 0 12px">Todas as lojas usam o mesmo link. Cada loja entra com a própria senha de 4 números. O gerente de cada loja tem uma senha de 6 números: com ela, lança os dias que faltaram e corrige valores, só da própria loja. Toque em <b>Copiar mensagem</b> e cole no WhatsApp da loja: já vai com o link, o passo a passo e a senha.</p>
     <div class="linkrow"><b>Link do aplicativo</b><input class="inp" id="lk-app" readonly value="${esc(BASE)}"><div class="acoes" style="margin:0"><button class="btn sec sm" data-a="copiar-app" type="button">Copiar link</button></div></div>
@@ -1341,6 +1473,37 @@ document.addEventListener('click', async e => {
       S.f = { data: d, etapa: a.dataset.v, valor: (fech ? l.vendas[d] : (l.parcial || {})[d]) || 0, atend: fech ? ((l.atend || {})[d] ?? '') : '', qtd: fech ? ((l.qtd || {})[d] ?? '') : '' };
       S.msg = ''; render(); const i = document.getElementById('f-valor'); if (i) i.focus(); return;
     }
+    if (k === 'migrar-fb') {
+      if (S.migrando) return;
+      if (!(await confirmar({ titulo: 'Passar os dados para o Firebase?', corpo: '<p>Tudo o que está na planilha vai para o Firebase. Depois disso o app passa a usar o Firebase, e a planilha vira cópia de segurança.</p><p class="muted">Não feche o app até aparecer "Pronto".</p>', sim: 'Sim, passar agora' }))) return;
+      S.migrando = 'Começando…'; render();
+      try {
+        const r = await window.VL_API.migrar(S.senha, window.FIREBASE_CONFIG, m => { S.migrando = m; const el = document.getElementById('mig-msg'); if (el) el.textContent = m; });
+        try { localStorage.setItem('vl_fb_migrado', '1'); } catch(_){}
+        S.migrando = '';
+        await confirmar({ titulo: 'Pronto! Os dados estão no Firebase', corpo: `<p>Foram copiadas ${r.lojas} lojas, ${r.vendas} dias de vendas e ${r.vendedores} vendedores.</p><p>O app vai recarregar.</p>`, sim: 'Ok', nao: 'Fechar' });
+        location.reload();
+      } catch(er) { S.migrando = ''; render(); toast(msgErro(er)[1]); }
+      return;
+    }
+    if (k === 'vend-abrir') {
+      const l = S.modo === 'loja' ? D.lojas[0] : lojaById(S.gv), x = vendDia(l, S.f.data)[+a.dataset.vid];
+      S.vsel = +a.dataset.vid; S.f = { data: S.f.data, etapa: S.f.etapa, valor: x ? x.v : 0, atend: x ? x.a : '', qtd: x ? x.q : '' }; S.msg = '';
+      render(); const i = document.getElementById('f-valor'); if (i) { i.focus(); i.dataset.novo = x ? '1' : ''; } return;
+    }
+    if (k === 'vend-fechar') { S.vsel = null; S.f = { data: S.f.data, etapa: S.f.etapa, valor: 0 }; render(); return; }
+    if (k === 'vend-ren') { S.vedit = +a.dataset.vid; render(); const i = document.getElementById('vnome'); if (i) { i.focus(); i.select(); } return; }
+    if (k === 'vend-ren-cancel') { S.vedit = null; render(); return; }
+    if (k === 'vend-tirar' || k === 'vend-volta') {
+      const l = lojaById(+a.dataset.loja), v = vendLista(l).find(x => x.id === +a.dataset.vid); if (!v) return;
+      if (k === 'vend-tirar' && !(await confirmar({ titulo: `Tirar ${esc(v.nome)} da equipe?`, corpo: `<p>${esc(v.nome)} sai da lista de lançamento da ${esc(l.nome)}. As vendas que já lançou continuam somadas na loja e no histórico.</p><p class="muted">Dá para trazer de volta depois, em "Fora da equipe".</p>`, sim: 'Sim, tirar', perigo: true }))) return;
+      try {
+        if (k === 'vend-volta') usar(await callEquipe(l, 'ativar', v.id, ''));
+        else { try { usar(await callEquipe(l, 'excluir', v.id, '')); } catch(er) { if (msgErro(er)[0] !== 'VEND_COM_VENDAS') throw er; usar(await callEquipe(l, 'desativar', v.id, '')); } }
+        render(); toast(k === 'vend-volta' ? `${v.nome} voltou para a equipe.` : `${v.nome} saiu da equipe.`);
+      } catch(er) { toast(msgErro(er)[1]); }
+      return;
+    }
     if (k === 'cancelar-correcao') { S.f = { data: S.f.data, valor: 0 }; S.msg = ''; render(); return; }
     if (k === 'so-fechamento') { S.f = { data: S.f.data, etapa: 'fechamento', valor: 0 }; render(); return; }
     if (k === 'trocar-dia') { S.trocaDia = true; render(); const i = document.getElementById('f-data'); if (i) i.focus(); return; }
@@ -1446,6 +1609,40 @@ document.addEventListener('submit', async e => {
         : `${nome} lançado: ${brl(valor)} em ${dataBR(dia)}${fech ? ` · ${atend} atendimentos · ${qtd} vendas` : ''}.`;
     } catch(er) { toast(msgErro(er)[1]); }
     S.ocupado = false; render();
+  }
+  if (f.id === 'form-vend') {
+    const l = S.modo === 'loja' ? D.lojas[0] : lojaById(+f.dataset.loja), vid = +f.dataset.vid, v = vendLista(l).find(x => x.id === vid);
+    const dia = S.f.data, valor = S.f.valor || 0, atend = parseInt(S.f.atend, 10), qtd = parseInt(S.f.qtd, 10), era = vendDia(l, dia)[vid];
+    if (isNaN(atend)) { toast('Digite os atendimentos de ' + v.nome + '.'); document.getElementById('f-atend').focus(); return; }
+    if (isNaN(qtd)) { toast('Digite as vendas de ' + v.nome + '.'); document.getElementById('f-qtd').focus(); return; }
+    const av = [];
+    if (qtd > atend) av.push(`Há mais vendas (${qtd}) do que atendimentos (${atend}).`);
+    if (valor === 0) av.push(`Valor zerado: confirme que ${esc(v.nome)} não vendeu nada em ${dataBR(dia)}.`);
+    const lista = av.map(x => `<div class="alerta warn">${x}</div>`).join('');
+    if (era && (era.v !== valor || era.a !== atend || era.q !== qtd)) {
+      if (!(await confirmar({ titulo: `Trocar a venda de ${esc(v.nome)} em ${dataBR(dia)}?`,
+        corpo: `<div class="troca"><div><small>Lançado</small><b>${brl(era.v)}</b><small>${era.a} atend. · ${era.q} vendas</small></div><span class="seta">${ic('seta')}</span><div><small>Novo</small><b>${brl(valor)}</b><small>${atend} atend. · ${qtd} vendas</small></div></div>${lista}`,
+        sim: 'Sim, trocar', nao: 'Não, manter' }))) return;
+    } else if (av.length && !(await confirmar({ titulo: 'Confira os números', corpo: lista + '<p>Está tudo certo?</p>', sim: 'Sim, está certo', nao: 'Corrigir' }))) return;
+    S.ocupado = true; render();
+    try {
+      usar(await callVend(l, vid, dia, { valor, atend, qtd }));
+      S.vsel = null; S.f = { data: dia, etapa: S.f.etapa, valor: 0 };
+      S.msg = era ? `Venda de ${v.nome} em ${dataBR(dia)} corrigida: ${brl(valor)}.` : `Venda de ${v.nome} lançada: ${brl(valor)} · ${atend} ${atend === 1 ? 'atendimento' : 'atendimentos'} · ${qtd} ${qtd === 1 ? 'venda' : 'vendas'}.`;
+    } catch(er) { toast(msgErro(er)[1]); }
+    S.ocupado = false; render(); return;
+  }
+  if (f.id === 'form-vadd' || f.id === 'form-vnome') {
+    const l = lojaById(+f.dataset.loja), add = f.id === 'form-vadd';
+    const nome = (document.getElementById(add ? 'vadd' : 'vnome').value || '').trim().replace(/\s+/g, ' ');
+    if (!nome) { toast('Digite o nome do vendedor.'); return; }
+    if (vendLista(l).some(v => v.nome.toLowerCase() === nome.toLowerCase() && v.id !== +f.dataset.vid)) { toast(ERROS.VEND_NOME_REPETIDO); return; }
+    try {
+      usar(await callEquipe(l, add ? 'add' : 'nome', add ? null : +f.dataset.vid, nome));
+      S.vedit = null; render(); toast(add ? `${nome} entrou na equipe da ${l.nome}.` : 'Nome trocado.');
+      if (add) { const i = document.getElementById('vadd'); if (i) i.focus(); }
+    } catch(er) { toast(msgErro(er)[1]); }
+    return;
   }
   if (f.id === 'form-gl') {
     const sen = (document.getElementById('gl-senha').value || '').replace(/\D/g,''), lembrar = document.getElementById('gl-lembrar').checked;
@@ -1588,7 +1785,23 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && at
 
 /* início */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API) && !/^http:\/\/localhost/.test(API)) {
+async function ligarFirebase(){
+  const cfg = window.FIREBASE_CONFIG;
+  if (!cfg || !cfg.apiKey || !cfg.projectId || !window.VL_FB) return;
+  let marcado = false; try { marcado = localStorage.getItem('vl_fb_migrado') === '1'; } catch(_){}
+  view.innerHTML = '<div class="card carregando">Carregando…</div>';
+  try {
+    const x = await Promise.race([window.VL_FB.iniciar(cfg, callPlanilha), new Promise((_, n) => setTimeout(() => n(new Error('TEMPO')), 12000))]);
+    window.VL_API = x;
+    if (x.migrado) { window.VL_MODO = 'fb'; try { localStorage.setItem('vl_fb_migrado', '1'); } catch(_){} }
+  } catch(e) {
+    if (marcado) { window.VL_MODO = 'fb-falhou'; }
+  }
+}
+await ligarFirebase();
+if (window.VL_MODO === 'fb-falhou') {
+  view.innerHTML = pagina(bandaEntrada('Vendas Lojas', 'Sem conexão'), `<div class="card lock"><h2>Sem conexão com os dados</h2><p>Confira a internet do aparelho e tente de novo.</p><button class="btn grande" type="button" onclick="location.reload()">Tentar de novo</button></div>`);
+} else if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API) && !/^http:\/\/localhost/.test(API)) {
   view.innerHTML = pagina(bandaEntrada('Vendas Lojas', 'Falta um passo para ligar o app'), `<div class="card lock"><h2>Falta ligar à planilha</h2><p>Abra o arquivo <b>config.js</b> no GitHub e cole o link da planilha (o que termina em <b>/exec</b>) entre as aspas.</p></div>`);
 } else if (S.modo === 'loja') carregar();
 else if (S.modo === 'inicio' && store.get('cota_gl')) { S.glToken = store.get('cota_gl'); S.modo = 'gl'; carregar(); }
