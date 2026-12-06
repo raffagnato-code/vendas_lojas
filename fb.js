@@ -61,6 +61,9 @@
     let sess = null;        // { chave, papel, loja }
     let escuta = { chave: '', mes: '', subs: [], pronto: null };
 
+    // avisa a tela quando chegam dados novos (espera um instante para juntar várias mudanças)
+    let tAviso = null;
+    function avisarMudanca() { clearTimeout(tAviso); tAviso = setTimeout(() => { try { if (typeof saida.aoMudar === 'function') saida.aoMudar(); } catch (_) {} }, 400); }
     function pararEscuta() { escuta.subs.forEach(u => { try { u(); } catch (_) {} }); escuta = { chave: '', mes: '', subs: [], pronto: null }; }
 
     async function abrirSessao(chave, papel, codigoErro) {
@@ -100,6 +103,7 @@
           if (nome === 'cfg' || nome === 'estado') C[nome] = snap.exists() ? snap.data() : {};
           else { const m = new Map(); snap.forEach(d => m.set(d.id, d.data())); C[nome] = m; }
           if (primeiro) { primeiro = false; ok(); }
+          else if (escuta === esc) avisarMudanca();   // alguém lançou ou corrigiu: avisa a tela
         }, e => {
           if (primeiro) { primeiro = false; falha(e); }
           if (escuta === esc) { escuta.pronto = null; escuta.chave = ''; }
@@ -510,12 +514,13 @@
       return { lojas: x.lojas.length, vendas: x.vendas.length, vendedores: x.vendedores.length };
     }
 
-    return {
+    const saida = {
       api: { apiListaLojas, apiLojaEntrar, apiLoja, apiLojaLancar, apiLojaVend, apiGlEntrar, apiGl, apiGlLancar, apiGlVend, apiGlEquipe,
         apiGer, apiGerLancar, apiGerVend, apiGerEquipe, apiGerSalvar, apiGerCotas, apiGerAddLoja, apiGerAtivar, apiGerApagarVenda,
         apiGerExcluirLoja, apiGerSenhaLoja, apiGerSenhaGl, apiGerAjustes, apiGerTesteResumo },
-      migrar, _C: C, _sess: () => sess
+      migrar, aoMudar: null, _C: C, _sess: () => sess
     };
+    return saida;
   }
 
   /* ---------- ligar o Firebase de verdade (SDK do Google) ---------- */

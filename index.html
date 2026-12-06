@@ -574,7 +574,7 @@ const bandaEntrada = (titulo, sub) => `<header class="band welcome home"><div cl
 const bandaFluxo = (voltar, titulo, sub) => `<header class="band welcome flow"><div class="band-in"><div class="row"><button class="linkbtn round" type="button" data-a="${voltar}" aria-label="Voltar">${ic('esq')}</button><img class="bmark" src="${MARK}" alt="">${BTN_MENU('menu-btn')}</div><h1>${titulo}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}</div></header>`;
 
 /* ---------- ajustes (três tracinhos) ---------- */
-const VERSAO = 'v23';
+const VERSAO = 'v25';
 const BTN_MENU = (cls) => `<button class="linkbtn round ${cls || ''}" type="button" data-a="menu" aria-label="Ajustes">${ic('menu')}</button>`;
 const pref = { get(k, d){ try { return localStorage.getItem(k) || d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(_){} } };
 function aplicarPrefs(){
@@ -1787,11 +1787,52 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const n = 
 
 // atualização automática: gerência a cada 1 minuto, loja a cada 2 minutos (não interrompe quem está digitando)
 const ativo = () => (S.modo === 'loja' && S.token) || (S.modo === 'ger' && S.gerOk) || (S.modo === 'gl' && S.glToken);
-setInterval(() => { if (document.hidden || ocupadoDigitando()) return; if (ativo()) carregar(true); }, 60000);
+// vendas ao vivo: quando qualquer loja lança ou corrige, a tela se atualiza sozinha em poucos segundos
+let mudouEnquantoOcupado = false;
+function aoMudarDados(){
+  if (!ativo()) return;
+  if (document.hidden || ocupadoDigitando()) { mudouEnquantoOcupado = true; return; }
+  mudouEnquantoOcupado = false; carregar(true);
+}
+setInterval(() => { if (document.hidden || ocupadoDigitando()) return; if (ativo() && mudouEnquantoOcupado) { mudouEnquantoOcupado = false; carregar(true); } }, 3000);
+setInterval(() => { if (!document.hidden && !ocupadoDigitando() && ativo()) carregar(true); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ativo() && !ocupadoDigitando()) carregar(true); });
 
 /* início */
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* ---------- atualização automática ----------
+   Ao abrir o app e sempre que ele volta para a tela, confere se há versão nova no GitHub.
+   Se houver, recarrega sozinho (espera a pessoa terminar o que está digitando). */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  let jaTinha = !!navigator.serviceWorker.controller, recarregou = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!jaTinha) { jaTinha = true; return; } if (!recarregou) { recarregou = true; recarregarQuandoLivre(); } });
+}
+function ocupadoAgora(){
+  const el = document.activeElement;
+  return S.ocupado || (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) || !!document.querySelector('#dlg .ovl');
+}
+function recarregarQuandoLivre(){
+  if (!ocupadoAgora()) { location.reload(); return; }
+  setTimeout(recarregarQuandoLivre, 3000);
+}
+let conferindoVersao = false;
+async function conferirVersao(){
+  if (conferindoVersao || !navigator.onLine) return;
+  conferindoVersao = true;
+  try {
+    const r = await fetch('index.html?v=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) {
+      const m = (await r.text()).match(/const VERSAO = '([^']+)'/);
+      if (m && m[1] !== VERSAO) { toast('Atualizando o app para a versão ' + m[1] + '…'); setTimeout(recarregarQuandoLivre, 1200); }
+    }
+  } catch(_) {}
+  conferindoVersao = false;
+}
+conferirVersao();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conferirVersao(); });
 async function ligarFirebase(){
   const cfg = window.FIREBASE_CONFIG;
   if (!cfg || !cfg.apiKey || !cfg.projectId || !window.VL_FB) return;
@@ -1800,6 +1841,7 @@ async function ligarFirebase(){
   try {
     const x = await Promise.race([window.VL_FB.iniciar(cfg, callPlanilha), new Promise((_, n) => setTimeout(() => n(new Error('TEMPO')), 12000))]);
     window.VL_API = x;
+    x.aoMudar = () => aoMudarDados();
     if (x.migrado) { window.VL_MODO = 'fb'; try { localStorage.setItem('vl_fb_migrado', '1'); } catch(_){} }
   } catch(e) {
     if (marcado) { window.VL_MODO = 'fb-falhou'; }
