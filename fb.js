@@ -57,7 +57,7 @@
     const D = (...p) => F.doc(db, ...p);
 
     // cache que se atualiza sozinho (onSnapshot): a atualização automática do app não gasta leituras
-    const C = { pub: new Map(), lojas: new Map(), cotas: new Map(), vendas: new Map(), vv: new Map(), vend: new Map(), cfg: {}, estado: {} };
+    const C = { pub: new Map(), lojas: new Map(), cotas: new Map(), vendas: new Map(), vv: new Map(), vend: new Map(), ant: new Map(), cfg: {}, estado: {} };
     let sess = null;        // { chave, papel, loja }
     let escuta = { chave: '', mes: '', subs: [], pronto: null };
 
@@ -84,7 +84,7 @@
       if (escuta.chave === k && escuta.pronto) return escuta.pronto;
       pararEscuta();
       escuta.chave = k; escuta.mes = mes;
-      ['vendas', 'vv', 'vend', 'cotas', 'pub', 'lojas'].forEach(n => C[n] = new Map());
+      ['vendas', 'vv', 'vend', 'cotas', 'pub', 'lojas', 'ant'].forEach(n => C[n] = new Map());
       const ger = sess.papel === 'ger', L = sess.loja;
       const alvos = [];
       const col = (nome, filtros) => filtros.length ? F.query(F.collection(db, nome), ...filtros) : F.collection(db, nome);
@@ -94,7 +94,7 @@
       alvos.push(['vendas', col('vendas', porLoja.concat([F.where('mes', '==', mes)]))]);
       alvos.push(['vv', col('vv', porLoja.concat([F.where('mes', '==', mes)]))]);
       alvos.push(['vend', col('vendedores', porLoja)]);
-      if (ger) { alvos.push(['lojas', F.collection(db, 'lojas')]); alvos.push(['cfg', D('config', 'geral')]); }
+      if (ger) { alvos.push(['lojas', F.collection(db, 'lojas')]); alvos.push(['cfg', D('config', 'geral')]); alvos.push(['ant', F.collection(db, 'anoAnt')]); }
       alvos.push(['estado', D('publico', 'estado')]);
       const esc = escuta;
       esc.pronto = Promise.all(alvos.map(([nome, ref]) => new Promise((ok, falha) => {
@@ -105,6 +105,8 @@
           if (primeiro) { primeiro = false; ok(); }
           else if (escuta === esc) avisarMudanca();   // alguém lançou ou corrigiu: avisa a tela
         }, e => {
+          // o ano anterior é só um extra: se as regras ainda não liberaram, a gerência entra do mesmo jeito
+          if (nome === 'ant') { C.ant = new Map(); if (primeiro) { primeiro = false; ok(); } return; }
           if (primeiro) { primeiro = false; falha(e); }
           if (escuta === esc) { escuta.pronto = null; escuta.chave = ''; }
         });
@@ -144,25 +146,38 @@
     function linhaHist(quem, lojaId, dia, antes, depois) {
       return { em: F.agora(), quando: quandoSP(), quem, loja: lojaId, nome: nomeLoja(lojaId), dia: dia || '', antes: antes == null ? null : antes, depois: depois == null ? null : depois };
     }
-    async function gravarVenda(lojaId, dia, dados, por, extraBatch) {
-      const id = lojaId + '_' + dia, atual = C.vendas.get(id) || {};
-      if (dados.soma) {
-        let v = 0, a = 0, q = 0, rt = 0;
-        C.vv.forEach(r => { if (r.loja === lojaId && r.dia === dia) { v += r.v || 0; a += r.a || 0; q += r.q || 0; rt += r.r || 0; } });
-        dados = { tipo: 'fechamento', valor: v, atend: a, qtd: q, ret: rt };
-      }
-      const parcial = dados.tipo === 'parcial';
-      const antes = parcial ? atual.p : atual.v;
-      const novo = { loja: lojaId, dia, mes: dia.slice(0, 7), dn: dnDe(dia), por, em: F.agora(), quando: quandoSP(),
-        v: atual.v == null ? null : atual.v, p: atual.p == null ? null : atual.p, a: atual.a == null ? null : atual.a, q: atual.q == null ? null : atual.q,
-        r: atual.r == null ? null : atual.r };
-      if (parcial) novo.p = dados.valor; else { novo.v = dados.valor; novo.a = dados.atend; novo.q = dados.qtd; novo.r = dados.ret || 0; }
-      const b = F.batch(db);
-      (extraBatch || []).forEach(op => op(b));
-      b.set(D('vendas', id), novo);
-      const quem = por + (parcial ? ' · parcial 17h' : ' · fechamento (' + dados.atend + ' atend., ' + dados.qtd + ' vendas, ' + (dados.ret || 0) + ' retornos)');
-      b.set(D('historico', Date.now() + '_' + aleatorio(3)), linhaHist(quem, lojaId, dia, antes, dados.valor));
-      await commit(b);
+    // grava dentro de uma transação: lê o dia direto no servidor (não do cache) antes de gravar.
+    // Assim, se dois aparelhos salvam ao mesmo tempo, o Firebase refaz a conta e ninguém some do total.
+    async function tx(fn) {
+      try { return await F.runTransaction(db, fn); }
+      catch (e) { const m = String((e && e.message) || ''); if (/^[A-Z_]+$/.test(m)) throw e; if (negado(e)) erro('SEM_PERMISSAO'); throw new Error('REDE'); }
+    }
+    async function gravarVenda(lojaId, dia, dados, por, vend) {
+      const id = lojaId + '_' + dia, refV = D('vendas', id);
+      const idsVV = vend ? vendDaLoja(lojaId).map(x => x.id + '_' + dia) : [];
+      const idHist = Date.now() + '_' + aleatorio(3);
+      await tx(async t => {
+        const sV = await t.get(refV);
+        const sVV = await Promise.all(idsVV.map(k => t.get(D('vv', k))));
+        const atual = sV.exists() ? sV.data() : {};
+        let d = dados;
+        if (vend) {
+          // soma dos vendedores = este (valor novo) + os outros, lidos agora no servidor
+          let sv = vend.reg.v, sa = vend.reg.a, sq = vend.reg.q, sr = vend.reg.r;
+          sVV.forEach((s, i) => { if (idsVV[i] === vend.id || !s.exists()) return; const r = s.data(); sv += r.v || 0; sa += r.a || 0; sq += r.q || 0; sr += r.r || 0; });
+          d = { tipo: 'fechamento', valor: sv, atend: sa, qtd: sq, ret: sr };
+        }
+        const parcial = d.tipo === 'parcial';
+        const antes = parcial ? atual.p : atual.v;
+        const novo = { loja: lojaId, dia, mes: dia.slice(0, 7), dn: dnDe(dia), por, em: F.agora(), quando: quandoSP(),
+          v: atual.v == null ? null : atual.v, p: atual.p == null ? null : atual.p, a: atual.a == null ? null : atual.a, q: atual.q == null ? null : atual.q,
+          r: atual.r == null ? null : atual.r };
+        if (parcial) novo.p = d.valor; else { novo.v = d.valor; novo.a = d.atend; novo.q = d.qtd; novo.r = d.ret || 0; }
+        if (vend) t.set(D('vv', vend.id), vend.reg);
+        t.set(refV, novo);
+        const quem = por + (parcial ? ' · parcial 17h' : ' · fechamento (' + d.atend + ' atend., ' + d.qtd + ' vendas, ' + (d.ret || 0) + ' retornos)');
+        t.set(D('historico', idHist), linhaHist(quem, lojaId, dia, antes, d.valor));
+      });
     }
     async function commit(b) { try { await b.commit(); } catch (e) { if (negado(e)) erro('SEM_PERMISSAO'); throw new Error('REDE'); } }
     async function gravarVend(lojaId, vid, dia, dados, por) {
@@ -171,12 +186,9 @@
       dados = dados || {};
       const valor = valorOk(dados.valor), a = Math.round(Number(dados.atend)), q = Math.round(Number(dados.qtd)), rr = Math.round(Number(dados.ret) || 0);
       if (!(a >= 0 && a < 100000) || !(q >= 0 && q < 100000) || !(rr >= 0 && rr < 100000)) erro('NUMEROS_INVALIDOS');
-      const id = v.id + '_' + dia, outros = [];
-      C.vv.forEach((r, k) => { if (k !== id && r.loja === lojaId && r.dia === dia) outros.push(r); });
+      const id = v.id + '_' + dia;
       const reg = { loja: lojaId, vend: v.id, nome: v.nome, dia, mes: dia.slice(0, 7), dn: dnDe(dia), v: valor, a, q, r: rr, por, em: F.agora(), quando: quandoSP() };
-      // soma dos vendedores = os outros do dia + este (o cache ainda não tem este)
-      let sv = valor, sa = a, sq = q, sr = rr; outros.forEach(r => { sv += r.v || 0; sa += r.a || 0; sq += r.q || 0; sr += r.r || 0; });
-      await gravarVenda(lojaId, dia, { tipo: 'fechamento', valor: sv, atend: sa, qtd: sq, ret: sr }, por + ' · ' + v.nome, [b => b.set(D('vv', id), reg)]);
+      await gravarVenda(lojaId, dia, { tipo: 'fechamento' }, por + ' · ' + v.nome, { id, reg });
     }
 
     /* ---------------- LOJA ---------------- */
@@ -304,7 +316,8 @@
       return {
         hoje: hoje(), mes: lim.mes, mesAtual: lim.atual, mesMin: lim.min,
         lojas: ls.map(l => pack(l.id, l.nome, lim.mes, { codigo: '', pin: l.pin || '', senhaGl: l.senhaGl || '', ativa: l.ativa !== false })),
-        email: C.cfg.email || '', senhaPadrao: !!C.cfg.senhaPadrao, agora: horaSP()
+        email: C.cfg.email || '', senhaPadrao: !!C.cfg.senhaPadrao, agora: horaSP(),
+        ant: (() => { const o = {}; C.ant.forEach((d, m) => { o[m] = d.l || {}; }); return o; })()
       };
     }
     const lojaG = id => { const l = C.lojas.get(String(Number(id))); if (!l) erro('LOJA_INVALIDA'); return l; };
@@ -365,6 +378,27 @@
       await espera(0);
       const c = Math.round(Number(cents));
       if (c > 0) return apiGerSalvar(senha, String(mes), [{ id, nome, cota: c }]);
+      return apiGer(senha, mes);
+    }
+    // vendas e cota do ano anterior (só a gerência): um documento por mês, com os números de cada loja
+    async function apiGerAnoAnt(senha, mesA, itens, mes) {
+      await apiGer(senha, mes);
+      mesA = String(mesA);
+      if (!/^\d{4}-\d{2}$/.test(mesA) || mesA >= hoje().slice(0, 7)) erro('MES_INVALIDO');
+      const l = Object.assign({}, (C.ant.get(mesA) || {}).l || {});
+      const n = x => (x === '' || x == null) ? null : Math.round(Number(x));
+      (itens || []).forEach(it => {
+        const id = Number(it.id); if (!C.lojas.get(String(id))) return;
+        const c = Math.round(Number(it.c) || 0), v = Math.round(Number(it.v) || 0);
+        if (!(c >= 0 && c < 1e11) || !(v >= 0 && v < 1e11)) erro('VALOR_INVALIDO');
+        const a = n(it.a), q = n(it.q), r = n(it.r);
+        [a, q, r].forEach(x => { if (x != null && !(x >= 0 && x < 1000000)) erro('NUMEROS_INVALIDOS'); });
+        if (c || v || a != null || q != null || r != null) l[id] = { c, v, a, q, r }; else delete l[id];
+      });
+      const b = F.batch(db);
+      b.set(D('anoAnt', mesA), { mes: mesA, l, em: F.agora() });
+      await commit(b);
+      C.ant.set(mesA, { mes: mesA, l });   // a tela já mostra o que foi salvo, sem esperar o aviso do servidor
       return apiGer(senha, mes);
     }
     async function apiGerAtivar(senha, lojaId, ativa, mes) {
@@ -441,7 +475,7 @@
       }
       nova = String(nova || '');
       if (nova) {
-        if (nova.length < 4) erro('SENHA_CURTA');
+        if (nova.length < 8) erro('SENHA_CURTA');
         const kNova = await chaveGer(nova), kVelha = sess.chave;
         if (kNova !== kVelha) {
           let b = F.batch(db);
@@ -516,7 +550,7 @@
 
     const saida = {
       api: { apiListaLojas, apiLojaEntrar, apiLoja, apiLojaLancar, apiLojaVend, apiGlEntrar, apiGl, apiGlLancar, apiGlVend, apiGlEquipe,
-        apiGer, apiGerLancar, apiGerVend, apiGerEquipe, apiGerSalvar, apiGerCotas, apiGerAddLoja, apiGerAtivar, apiGerApagarVenda,
+        apiGer, apiGerLancar, apiGerVend, apiGerEquipe, apiGerSalvar, apiGerCotas, apiGerAnoAnt, apiGerAddLoja, apiGerAtivar, apiGerApagarVenda,
         apiGerExcluirLoja, apiGerSenhaLoja, apiGerSenhaGl, apiGerAjustes, apiGerTesteResumo },
       migrar, aoMudar: null, _C: C, _sess: () => sess
     };
@@ -538,7 +572,7 @@
     const F = {
       db, uid: () => auth.currentUser.uid, doc: fsM.doc, getDoc: fsM.getDoc, getDocs: fsM.getDocs, setDoc: fsM.setDoc,
       collection: fsM.collection, query: fsM.query, where: fsM.where, limit: fsM.limit, onSnapshot: fsM.onSnapshot,
-      batch: fsM.writeBatch, agora: fsM.serverTimestamp
+      batch: fsM.writeBatch, runTransaction: fsM.runTransaction, agora: fsM.serverTimestamp
     };
     let migrado = false;
     try { const e = await fsM.getDoc(fsM.doc(db, 'publico', 'estado')); migrado = e.exists() && !!e.data().migrado; }

@@ -518,6 +518,28 @@ body:has(nav.tabs) #toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .aj-linha{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px;border-top:1px solid var(--rule)}
 .aj-ver{color:var(--muted);font-size:13px;text-align:center;margin:0}
 .band .menu-btn{margin-left:auto}
+/* ano anterior */
+.comp td small.comp-sub{display:block;font-weight:500;font-size:12px;white-space:normal}
+.comp td.loja{white-space:normal;min-width:150px}
+.aa-loja{display:flex;flex-direction:column;gap:10px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.aa-loja:first-child{padding-top:0}
+.aa-nome{font-size:16px}
+.aa-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.aa-grid .money{min-height:52px}
+.aa-grid .money input{font-size:20px}
+.aa-loja .inp.num{font-size:20px;min-height:48px}
+@media (max-width:420px){.aa-grid{grid-template-columns:minmax(0,1fr)}}
+/* no celular, cada indicador do comparativo vira um bloco */
+@media (max-width:720px){
+  .comp .tbl-wrap{overflow:visible;margin:0;padding:0}
+  .comp table,.comp tbody,.comp tr{display:block;width:100%}
+  .comp thead{display:none}
+  .comp tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comp td{display:flex;flex-direction:column;align-items:flex-start;padding:0;border:0;text-align:left;white-space:normal;position:static;box-shadow:none;background:none}
+  .comp td.loja{grid-column:1/-1;min-width:0;font-size:15px}
+  .comp td[data-l]::before{content:attr(data-l);font-size:12px;font-weight:600;color:var(--muted)}
+  .comp td b{font-size:17px}
+}
 </style>
 </head>
 <body>
@@ -574,7 +596,7 @@ const bandaEntrada = (titulo, sub) => `<header class="band welcome home"><div cl
 const bandaFluxo = (voltar, titulo, sub) => `<header class="band welcome flow"><div class="band-in"><div class="row"><button class="linkbtn round" type="button" data-a="${voltar}" aria-label="Voltar">${ic('esq')}</button><img class="bmark" src="${MARK}" alt="">${BTN_MENU('menu-btn')}</div><h1>${titulo}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}</div></header>`;
 
 /* ---------- ajustes (três tracinhos) ---------- */
-const VERSAO = 'v25';
+const VERSAO = 'v26';
 const BTN_MENU = (cls) => `<button class="linkbtn round ${cls || ''}" type="button" data-a="menu" aria-label="Ajustes">${ic('menu')}</button>`;
 const pref = { get(k, d){ try { return localStorage.getItem(k) || d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(_){} } };
 function aplicarPrefs(){
@@ -594,7 +616,7 @@ function abrirAjustes(){
     <div class="aj-sec"><b>Aplicativo</b>
       <button class="btn ghost" type="button" id="aj-atualizar">${ic('atualizar')} Buscar versão nova</button>
       ${logado ? `<button class="btn ghost" type="button" id="aj-sair">${ic('sair')} Sair desta conta</button>` : ''}
-      <small>Use "Buscar versão nova" se o app parecer desatualizado. Seus dados ficam na planilha e não se perdem.</small></div>
+      <small>Use "Buscar versão nova" se o app parecer desatualizado. Seus dados ficam guardados no servidor e não se perdem.</small></div>
     <button class="btn" type="button" id="aj-fechar">Pronto</button>
     <p class="aj-ver">Vendas Lojas (Grupo Studio Mais) · versão ${VERSAO}</p></div></div>`;
   const fim = () => { el.innerHTML = ''; };
@@ -643,7 +665,7 @@ const ERROS = {
   VALOR_INVALIDO:'Digite o valor da venda (pode ser zero).', EMAIL_INVALIDO:'Algum e-mail não parece certo. Confira e separe os e-mails com ponto e vírgula (;).',
   SENHA_GL:'Senha do gerente incorreta. Confira com a gerência geral.', GL_INVALIDO:'A senha do gerente foi trocada ou a loja foi desativada. Entre de novo.',
   SENHA_GL_FORMATO:'A senha do gerente precisa ter exatamente 6 números.',
-  SENHA_CURTA:'A senha precisa ter pelo menos 4 caracteres.', PIN_ERRADO:'Senha da loja incorreta. Confira com a gerência.',
+  SENHA_CURTA:'A senha da gerência precisa ter pelo menos 8 caracteres. Misture letras e números.', PIN_ERRADO:'Senha da loja incorreta. Confira com a gerência.',
   BLOQUEADO:'Muitas tentativas erradas. Espere 10 minutos ou peça a senha à gerência.', PIN_FORMATO:'A senha da loja precisa ter exatamente 4 números.', SEM_PARCIAL:'Lance primeiro a parcial das 17h deste dia.', NUMEROS_INVALIDOS:'Confira os números de atendimentos e vendas.', NOME_VAZIO:'Digite o nome da loja.'
 };
 Object.assign(ERROS, {
@@ -713,7 +735,7 @@ function calc(l, m, ref){
   const vendQ = diasQ.reduce((a,d) => a + (l.vendas[d] || 0), 0);
   const extra = { parcialDia: P[ref], atendDia: A[ref], qtdDia: Q[ref], retDia: RT[ref], atendMes, qtdMes, retMes, vendQ };
   return { ...extra, DIAS, cota, dia, cotaDia, vendaDia, vendido, falta, pct, esperado, restantes, porDia, status, media, proj, projPct: cota ? proj/cota : 0,
-    diasLanc: doMes.length, melhor, fechado, diffDia: vendaDia == null ? null : vendaDia - cotaDia };
+    diasLanc: doMes.length, diasBase, melhor, fechado, diffDia: vendaDia == null ? null : vendaDia - cotaDia };
 }
 
 /* ---------- confirmação ---------- */
@@ -916,6 +938,7 @@ const ICONES = {
   seta: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
   sobe: '<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>',
   desce: '<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>',
+  calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   painel: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONES[n]}</svg>`;
@@ -1088,7 +1111,7 @@ function telaSenha(){
 function telaGerencia(){
   const m = S.mes, atual = m === MES_ATUAL;
   const lojaSel = typeof S.gv === 'number' ? S.gv : '';
-  const abas = [['rede', atual ? 'Rede' : 'Resumo', 'painel'], ['cotas', 'Lojas e cotas', 'loja'], ['ajustes', 'Acesso', 'chave']];
+  const abas = [['rede', atual ? 'Rede' : 'Resumo', 'painel'], ['cotas', 'Lojas e cotas', 'loja'], ['ant', 'Ano anterior', 'calendario'], ['ajustes', 'Acesso', 'chave']];
   const topo = bandaTopo({ titulo: 'Gerência', sub: `Atualizado às ${S.ultima}`,
     botoes: `<button class="linkbtn" data-a="atualizar" type="button" aria-label="Atualizar agora">${ic('atualizar')}</button><button class="linkbtn" data-a="sair" type="button">Sair</button>`,
     extra: `<div class="mesnav"><button data-a="mes" data-v="-1" ${m <= D.mesMin ? 'disabled' : ''} aria-label="Mês anterior">${ic('esq')}</button><b>${nomeMes(m)}</b><button data-a="mes" data-v="1" ${atual ? 'disabled' : ''} aria-label="Próximo mês">${ic('dir')}</button></div>
@@ -1097,12 +1120,14 @@ function telaGerencia(){
   let h = `<section class="card sel-loja"><label class="lbl" for="sel-loja">Ver uma loja</label>
     <div class="selwrap"><span class="ico">${ic('loja')}</span><select class="inp" id="sel-loja"><option value="">Escolha a loja…</option>${LV().map(l => `<option value="${l.id}" ${lojaSel === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select></div></section>`;
   if (D.senhaPadrao) h += `<p class="aviso">A senha da gerência ainda é a padrão (1234). Troque em <button class="lnk" data-gv="ajustes">Acesso</button>.</p>`;
+  else if (S.senha && S.senha.length < 8) h += `<p class="aviso">A senha da gerência tem menos de 8 caracteres e fica fácil de descobrir. Troque por uma mais longa em <button class="lnk" data-gv="ajustes">Acesso</button>.</p>`;
   if (!atual) h += `<div class="passado"><div><b>Você está vendo ${nomeMes(m)}</b><span>Mês encerrado. As lojas continuam lançando em ${nomeMesC(MES_ATUAL)}.</span></div><button class="btn sm" data-a="mes-atual">Voltar para ${nomeMesC(MES_ATUAL)}</button></div>`;
   const semCota = ATIVAS().filter(l => !cotaDe(l, m));
-  if (semCota.length && S.gv !== 'cotas' && S.gv !== 'ajustes') h += `<p class="aviso">Sem cota cadastrada em ${nomeMesC(m)}: ${semCota.map(l => esc(l.nome)).join(', ')}. <button class="lnk" data-gv="cotas">Cadastrar cotas</button></p>`;
+  if (semCota.length && S.gv !== 'cotas' && S.gv !== 'ajustes' && S.gv !== 'ant') h += `<p class="aviso">Sem cota cadastrada em ${nomeMesC(m)}: ${semCota.map(l => esc(l.nome)).join(', ')}. <button class="lnk" data-gv="cotas">Cadastrar cotas</button></p>`;
   if (S.gv === 'rede') h += atual ? gerRede() : gerResumo();
   else if (S.gv === 'cotas') h += gerCotas();
   else if (S.gv === 'ajustes') h += gerAjustes();
+  else if (S.gv === 'ant') h += gerAnt();
   else { const l = lojaById(S.gv); h += l ? gerLoja(l) : gerRede(); }
   return pagina(topo, h, navAbas);
 }
@@ -1158,6 +1183,7 @@ function gerRede(){
     <div class="mes-l"><div><span class="lbl">Vendido até ${dataBR(ref)}</span><span class="big">${brl(T.vendido)}</span> <span class="of">de ${brl(T.cota)}</span></div><div class="big">${pctTxt(T.pct)}</div></div>
     ${regua({pct:T.pct, esperado:esp, status:stT})}
   </section>
+  ${cardComparativo(cs, m, ref, 'rede', { link: true })}
   ${blocoAtend({ ...T, vendaDia: T.vendaDiaQ }, ref, 'Atendimento · rede')}
   <section class="card proj">
     <h2 class="sec-t">Projeção de fechamento · rede ${chipProj(projPctT)}</h2>
@@ -1220,11 +1246,13 @@ function gerResumo(){
       <div><b>${melhorDia ? dataBR(melhorDia[0]) + ' · ' + brl(melhorDia[1]) : '—'}</b><span>Melhor dia da rede</span></div>
     </div>
   </section>
+  ${cardComparativo(cs, m, m + '-' + pad(DIAS), 'rede', { link: true })}
   <section class="card">
     <h2 class="sec-t">Atendimento · rede <small>mês inteiro</small></h2>
     <div class="kpis">
       <div class="kpi"><span class="lbl">Atendimentos</span><b>${nInt(T.atendMes)}</b></div>
       <div class="kpi"><span class="lbl">Vendas</span><b>${nInt(T.qtdMes)}</b></div>
+      <div class="kpi"><span class="lbl">Retornos</span><b>${nInt(T.retMes)}</b></div>
       <div class="kpi"><span class="lbl">Conversão</span><b>${convN(T.qtdMes, T.atendMes, T.retMes)}</b></div>
       <div class="kpi"><span class="lbl">Ticket médio</span><b>${T.qtdMes ? brl(Math.round(T.vendQ / T.qtdMes)) : '—'}</b></div>
     </div>
@@ -1253,6 +1281,7 @@ function gerLoja(l){
       <input class="inp dia-inp" type="date" id="g-data" value="${S.ref}" min="${m}-01" max="${HOJE}" aria-label="Ver outro dia"></div></section>`;
     h += resumoDiaLoja(l, S.ref);
     h += cardMes(c, 'Mês · ' + nomeMesC(m), 'Vendido até ' + dataBR(S.ref));
+    if (S.modo === 'ger') h += cardComparativo([[l, c]], m, S.ref, l.nome, { semAviso: true });
   } else {
     const d = c.vendido - c.cota;
     h += `<section class="card feature">
@@ -1265,6 +1294,7 @@ function gerLoja(l){
         <div><b>${c.melhor ? dataBR(c.melhor[0]) + ' · ' + brl(c.melhor[1]) : '—'}</b><span>Melhor dia</span></div>
       </div>
     </section>`;
+    if (S.modo === 'ger') h += cardComparativo([[l, c]], m, m + '-' + pad(c.DIAS), l.nome, { semAviso: true });
     h += blocoAtend(c, null, 'Atendimento', true);
   }
   h += tabelaVendMes(l, m);
@@ -1273,6 +1303,145 @@ function gerLoja(l){
   h += `<details class="editar" id="editar" ${S.editAberto ? 'open' : ''}><summary>${ic('lapis')}${S.modo === 'gl' ? 'Lançar ou corrigir um dia' : 'Lançar, corrigir ou apagar'}</summary>
     <div class="card loja-acao">${formPassos(l, m + '-01', max, true)}</div></details>`;
   return h;
+}
+
+/* ================= ANO ANTERIOR (só gerência) ================= */
+// O ano anterior é cadastrado pelo total do mês de cada loja. No meio do mês, o "mesmo ponto do ano anterior"
+// é estimado assim: venda do mês inteiro do ano anterior × dias já lançados ÷ dias do mês.
+const mesAnt = m => addMes(m, -12);
+const antLoja = (l, m) => { const x = ((D && D.ant) || {})[mesAnt(m)]; const y = x && x[l.id]; return y && (y.v > 0 || y.c > 0 || y.a != null || y.q != null) ? y : null; };
+const fracDe = c => c.fechado ? 1 : (c.DIAS ? Math.max(0, c.diasBase) / c.DIAS : 0);
+const convV = (q, a, r) => { r = r || 0; const den = (a || 0) + r; return den ? Math.min(1, ((q || 0) + r) / den) : null; };
+const sinal = v => v > 0 ? '+' : v < 0 ? '−' : '';
+const clsV = v => v == null || !isFinite(v) || v === 0 ? '' : v > 0 ? 'pos' : 'neg';
+const fmt1 = v => (Math.round(Math.abs(v) * 10) / 10).toLocaleString('pt-BR');
+const varPct = (a, b) => b ? (a / b - 1) * 100 : null;
+const txtPct = v => v == null || !isFinite(v) ? '—' : sinal(Math.round(v * 10)) + fmt1(v) + '%';
+const txtPP = v => v == null || !isFinite(v) ? '—' : sinal(Math.round(v * 10)) + fmt1(v) + ' p.p.';
+const txtDifR = v => v == null ? '—' : sinal(Math.round(v)) + ' ' + brl(Math.abs(v));
+const txtDifN = v => v == null ? '—' : sinal(Math.round(v)) + ' ' + Math.round(Math.abs(v)).toLocaleString('pt-BR');
+const pctR = r => r == null ? '—' : (Math.round(r * 1000) / 10).toLocaleString('pt-BR') + '%';
+// soma as lojas que têm dados do ano anterior; cada indicador usa só as lojas que têm aquele dado
+function compara(pares, m){
+  const R = { n: 0, total: pares.length, fechado: m < MES_ATUAL,
+    vend: 0, vAntP: 0, proj: 0, vAntT: 0, nV: 0,
+    cota: 0, cotaA: 0, cVend: 0, cProj: 0, cAntP: 0, cAntT: 0, nC: 0,
+    a: 0, q: 0, r: 0, vQ: 0, aAP: 0, qAP: 0, aT: 0, qT: 0, rT: 0, vT: 0, nA: 0 };
+  pares.forEach(([l, c]) => {
+    const x = antLoja(l, m); if (!x) return;
+    const f = fracDe(c); R.n++;
+    if (x.v > 0) { R.nV++; R.vend += c.vendido; R.vAntP += x.v * f; R.proj += c.proj; R.vAntT += x.v; }
+    if (x.c > 0 && c.cota > 0) { R.nC++; R.cota += c.cota; R.cotaA += x.c; R.cVend += c.vendido; R.cProj += c.proj; R.cAntP += (x.v || 0) * f; R.cAntT += (x.v || 0); }
+    if (x.a != null && x.q != null && x.a + (x.r || 0) > 0) { R.nA++; R.a += c.atendMes; R.q += c.qtdMes; R.r += c.retMes || 0; R.vQ += c.vendQ;
+      R.aAP += x.a * f; R.qAP += x.q * f; R.aT += x.a; R.qT += x.q; R.rT += x.r || 0; R.vT += x.v || 0; }
+  });
+  return R;
+}
+function cardComparativo(pares, m, ref, nome, opc){
+  opc = opc || {};
+  const R = compara(pares, m), mA = mesAnt(m), anoA = mA.slice(0, 4), ano = m.slice(0, 4);
+  if (!R.n) return opc.semAviso ? '' : `<p class="aviso">Sem dados de ${nomeMes(mA)} para comparar. <button class="lnk" data-gv="ant">Cadastrar o ano anterior</button></p>`;
+  const fech = R.fechado, ate = fech ? 'no mês' : 'até ' + dataBR(ref);
+  const linha = (rot, sub, a, b, dif, varia) => `<tr><td class="loja">${rot}${sub ? `<small class="muted comp-sub">${sub}</small>` : ''}</td><td data-l="${ano}"><b>${a}</b></td><td data-l="${anoA}">${b}</td><td data-l="Diferença" class="${dif[1]}">${dif[0]}</td><td data-l="Variação" class="${varia[1]}">${varia[0] || '—'}</td></tr>`;
+  let rows = '';
+  if (R.nV) {
+    const dv = R.vend - R.vAntP, vv = varPct(R.vend, R.vAntP);
+    rows += linha(fech ? 'Venda do mês' : 'Venda ' + ate, fech ? '' : 'ano anterior no mesmo ponto do mês', brl(R.vend), brl(Math.round(R.vAntP)), [txtDifR(dv), clsV(dv)], [txtPct(vv), clsV(vv)]);
+    if (!fech) { const dp = R.proj - R.vAntT, vp = varPct(R.proj, R.vAntT);
+      rows += linha('Projeção do mês', 'contra a venda do mês inteiro', brl(R.proj), brl(R.vAntT), [txtDifR(dp), clsV(dp)], [txtPct(vp), clsV(vp)]); }
+  }
+  if (R.nC) {
+    const dc = R.cota - R.cotaA, vc = varPct(R.cota, R.cotaA);
+    rows += linha('Cota do mês', '', brl(R.cota), brl(R.cotaA), [txtDifR(dc), clsV(dc)], [txtPct(vc), clsV(vc)]);
+    const p1 = R.cVend / R.cota, p0 = R.cAntP / R.cotaA, pp = (p1 - p0) * 100;
+    rows += linha(fech ? '% da cota atingido' : '% da cota ' + ate, fech ? '' : 'ano anterior no mesmo ponto', pctR(p1), pctR(p0), [txtPP(pp), clsV(pp)], ['', '']);
+    if (!fech) { const q1 = R.cProj / R.cota, q0 = R.cAntT / R.cotaA, qq = (q1 - q0) * 100;
+      rows += linha('% da cota na projeção', 'contra o fechamento do ano anterior', pctR(q1), pctR(q0), [txtPP(qq), clsV(qq)], ['', '']); }
+  }
+  if (R.nA) {
+    const da = R.a - R.aAP, va = varPct(R.a, R.aAP), dq = R.q - R.qAP, vq = varPct(R.q, R.qAP);
+    rows += linha('Atendimentos', fech ? '' : 'ano anterior proporcional', nInt(R.a), nInt(Math.round(R.aAP)), [txtDifN(da), clsV(da)], [txtPct(va), clsV(va)]);
+    rows += linha('Vendas (quantidade)', fech ? '' : 'ano anterior proporcional', nInt(R.q), nInt(Math.round(R.qAP)), [txtDifN(dq), clsV(dq)], [txtPct(vq), clsV(vq)]);
+    const c1 = convV(R.q, R.a, R.r), c0 = convV(R.qT, R.aT, R.rT), dcv = c1 == null || c0 == null ? null : (c1 - c0) * 100;
+    rows += linha('Conversão', '', pctR(c1), pctR(c0), [txtPP(dcv), clsV(dcv)], ['', '']);
+    const t1 = R.q ? R.vQ / R.q : null, t0 = R.qT ? R.vT / R.qT : null, dt = t1 == null || t0 == null ? null : t1 - t0, vt = t1 == null || t0 == null ? null : varPct(t1, t0);
+    rows += linha('Ticket médio', '', t1 == null ? '—' : brl(Math.round(t1)), t0 == null ? '—' : brl(Math.round(t0)), [txtDifR(dt), clsV(dt)], [txtPct(vt), clsV(vt)]);
+  }
+  const vRef = R.nV ? varPct(R.vend, R.vAntP) : null;
+  const chip = vRef == null ? '' : vRef >= 0 ? `<span class="chip ok">${ic('sobe')}Acima do ano anterior</span>` : `<span class="chip bad">${ic('desce')}Abaixo do ano anterior</span>`;
+  const notas = [];
+  if (R.n < R.total) notas.push(`Compara só as lojas com dados de ${nomeMesC(mA)} de ${anoA} (${R.n} de ${R.total}).`);
+  if (!fech) notas.push(`"Mesmo ponto do mês" é uma estimativa: a venda do mês inteiro de ${anoA} dividida pelos dias do mês e multiplicada pelos dias já lançados. Não leva em conta dia da semana nem datas especiais.`);
+  notas.push('p.p. = pontos percentuais (diferença entre duas porcentagens).');
+  return `<section class="card comp">
+    <h2 class="sec-t"><span>Comparativo com ${nomeMes(mA)}${nome ? ' · ' + esc(nome) : ''}</span> ${chip}</h2>
+    <div class="tbl-wrap"><table><thead><tr><th>Indicador</th><th>${ano}</th><th>${anoA}</th><th>Diferença</th><th>Variação</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${notas.map(t => `<p class="nota">${t}</p>`).join('')}
+    ${opc.link ? `<div class="acoes"><button class="btn sec sm" type="button" data-gv="ant">${ic('calendario')}Ver por loja e cadastrar</button></div>` : ''}
+  </section>`;
+}
+function tabelaCompLojas(pares, m){
+  const mA = mesAnt(m), fech = m < MES_ATUAL, anoA = mA.slice(0, 4);
+  const linhas = pares.map(([l, c]) => {
+    const x = antLoja(l, m); if (!x) return { l, c, x: null, vv: -Infinity };
+    const f = fracDe(c), vAP = (x.v || 0) * f;
+    return { l, c, x, f, vAP, vv: x.v > 0 ? varPct(c.vendido, vAP) : -Infinity };
+  }).sort((a, b) => b.vv - a.vv);
+  if (!linhas.some(r => r.x)) return '';
+  const td = (txt, cls) => `<td class="${cls || ''}">${txt}</td>`;
+  return `<section class="card">
+    <h2 class="sec-t">Por loja <small>contra ${nomeMes(mA)}, da que mais cresceu para a que menos cresceu</small></h2>
+    <div class="tbl-wrap"><table><thead><tr><th>Loja</th>
+      <th>${fech ? 'Venda do mês' : 'Venda até agora'}</th><th>${fech ? 'Venda ' + anoA : anoA + ' mesmo ponto'}</th><th>Variação</th>
+      ${fech ? '' : `<th>Projeção</th><th>${anoA} mês todo</th><th>Var. proj.</th>`}
+      <th>Cota</th><th>Cota ${anoA}</th><th>Var. cota</th><th>${fech ? '% cota' : '% cota (proj.)'}</th><th>% cota ${anoA}</th>
+      <th>Conv.</th><th>Conv. ${anoA}</th><th>Ticket</th><th>Ticket ${anoA}</th></tr></thead><tbody>
+    ${linhas.map(({ l, c, x, vAP }) => {
+      if (!x) return `<tr class="click" data-gv="${l.id}"><td class="loja">${esc(l.nome)}</td><td>${brl(c.vendido)}</td><td colspan="${fech ? 12 : 15}" class="muted" style="text-align:left">sem dados de ${anoA}</td></tr>`;
+      const vv = x.v > 0 ? varPct(c.vendido, vAP) : null, vp = x.v > 0 ? varPct(c.proj, x.v) : null, vc = x.c > 0 ? varPct(c.cota, x.c) : null;
+      const pAt = c.cota ? (fech ? c.pct : c.projPct) : null, pAnt = x.c > 0 ? (x.v || 0) / x.c : null;
+      const c1 = convV(c.qtdMes, c.atendMes, c.retMes), c0 = x.a != null && x.q != null ? convV(x.q, x.a, x.r) : null;
+      const t1 = c.qtdMes ? c.vendQ / c.qtdMes : null, t0 = x.q ? (x.v || 0) / x.q : null;
+      return `<tr class="click" data-gv="${l.id}"><td class="loja">${esc(l.nome)}</td>
+        ${td(`<b>${brl(c.vendido)}</b>`)}${td(x.v > 0 ? brl(Math.round(vAP)) : '—')}${td(txtPct(vv), clsV(vv))}
+        ${fech ? '' : td(brl(c.proj)) + td(x.v > 0 ? brl(x.v) : '—') + td(txtPct(vp), clsV(vp))}
+        ${td(brl(c.cota))}${td(x.c > 0 ? brl(x.c) : '—')}${td(txtPct(vc), clsV(vc))}${td(pctR(pAt))}${td(pctR(pAnt))}
+        ${td(pctR(c1))}${td(pctR(c0))}${td(t1 == null ? '—' : brl(Math.round(t1)))}${td(t0 == null ? '—' : brl(Math.round(t0)))}</tr>`;
+    }).join('')}
+    </tbody></table></div>
+    <p class="nota">Toque numa loja para abrir o painel dela.</p>
+  </section>`;
+}
+function formAnt(){
+  const mA = S.antMes || mesAnt(S.mes), dados = ((D.ant || {})[mA]) || {};
+  const opcoes = []; for (let x = addMes(MES_ATUAL, -1); x >= addMes(MES_ATUAL, -24); x = addMes(x, -1)) opcoes.push(x);
+  if (opcoes.indexOf(mA) < 0) opcoes.push(mA);
+  const temDados = x => Object.keys(((D.ant || {})[x]) || {}).length > 0;
+  return `<section class="card" id="cad-ant">
+    <h2 class="sec-t">Cadastrar o ano anterior <small>só a gerência vê</small></h2>
+    <div class="form" style="grid-template-columns:minmax(0,340px)"><div><label class="lbl" for="ant-mes">Mês do ano anterior</label>
+      <select class="inp" id="ant-mes">${opcoes.map(x => `<option value="${x}" ${x === mA ? 'selected' : ''}>${nomeMes(x)}${temDados(x) ? ' ✓ cadastrado' : ''}</option>`).join('')}</select></div></div>
+    <p class="muted" style="margin:12px 0 14px">${nomeMes(mA)} é comparado com ${nomeMes(addMes(mA, 12))}. Digite os números de cada loja: a cota, a venda do mês inteiro, e os atendimentos, as vendas e os retornos do mês. Deixe em branco o que não tiver. Uma loja com tudo zerado e em branco fica sem comparativo.</p>
+    <form id="form-ant" data-mes="${mA}">${ATIVAS().map(l => { const x = dados[l.id] || {}; return `
+      <div class="aa-loja"><b class="aa-nome">${esc(l.nome)}</b>
+        <div class="aa-grid">
+          <div><label class="lbl" for="aa-c-${l.id}">Cota</label><div class="money"><span>R$</span><input id="aa-c-${l.id}" class="mask" data-c="${x.c || 0}" inputmode="numeric" autocomplete="off" value="${brlN(x.c || 0)}"></div></div>
+          <div><label class="lbl" for="aa-v-${l.id}">Venda do mês</label><div class="money"><span>R$</span><input id="aa-v-${l.id}" class="mask" data-c="${x.v || 0}" inputmode="numeric" autocomplete="off" value="${brlN(x.v || 0)}"></div></div>
+        </div>
+        <div class="nums">
+          <div><label class="lbl" for="aa-a-${l.id}">Atendimentos</label><input class="inp num nint" id="aa-a-${l.id}" inputmode="numeric" autocomplete="off" value="${x.a ?? ''}" placeholder="—"></div>
+          <div><label class="lbl" for="aa-q-${l.id}">Vendas</label><input class="inp num nint" id="aa-q-${l.id}" inputmode="numeric" autocomplete="off" value="${x.q ?? ''}" placeholder="—"></div>
+          <div><label class="lbl" for="aa-r-${l.id}">Retornos</label><input class="inp num nint" id="aa-r-${l.id}" inputmode="numeric" autocomplete="off" value="${x.r ?? ''}" placeholder="—"></div>
+        </div></div>`; }).join('')}
+      <div class="acoes"><button class="btn" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Salvando…' : 'Salvar ' + nomeMes(mA)}</button></div>
+      ${S.msgAnt ? `<p class="ok-msg" role="status">${S.msgAnt}</p>` : ''}
+    </form>
+  </section>`;
+}
+function gerAnt(){
+  const m = S.mes, atual = m === MES_ATUAL, ref = atual ? S.ref : null;
+  const cs = LV().map(l => [l, calc(l, m, ref)]);
+  return cardComparativo(cs, m, ref || m + '-' + pad(diasDe(m)), 'Rede', { semAviso: true }) + tabelaCompLojas(cs, m) + formAnt();
 }
 function gerCotas(){
   const ativas = ATIVAS(), inativas = D.lojas.filter(l => l.ativa === false);
@@ -1298,7 +1467,7 @@ function gerCotas(){
       <div><label class="lbl" for="nl-nome">Nome da loja nova</label><input class="inp" id="nl-nome" maxlength="60" placeholder="Ex.: Loja Barra"></div>
       <div><label class="lbl" for="nl-cota">Cota de ${nomeMesC(cm)}</label><div class="money"><span>R$</span><input id="nl-cota" class="mask" data-c="0" inputmode="numeric" value="0,00"></div></div>
     </div><div class="acoes"><button class="btn" type="submit">＋ Adicionar loja</button></div></form>
-    <p class="nota">A loja nova ganha uma senha própria em <b>Acesso e ajustes</b>.</p>
+    <p class="nota">A loja nova ganha uma senha própria na aba <b>Acesso</b>.</p>
   </section>
   ${inativas.length ? `<section class="card">
     <h2 class="sec-t">Lojas desativadas <small>não conseguem entrar no app</small></h2>
@@ -1345,9 +1514,10 @@ function gerAjustes(){
   <section class="card">
     <h2 class="sec-t">Senha da gerência</h2>
     <form id="form-senha-nova" class="form" style="grid-template-columns:minmax(0,1fr) auto">
-      <div><label class="lbl" for="aj-senha">Nova senha</label><input class="inp" id="aj-senha" type="password" autocomplete="new-password" minlength="4"></div>
+      <div><label class="lbl" for="aj-senha">Nova senha</label><input class="inp" id="aj-senha" type="password" autocomplete="new-password" minlength="8"></div>
       <button class="btn" type="submit">Trocar senha</button>
     </form>
+    <p class="nota">Use pelo menos 8 caracteres, misturando letras e números. Quanto mais longa, mais difícil de descobrir.</p>
   </section>`;
 }
 
@@ -1358,14 +1528,14 @@ const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const ehAndroid = /android/i.test(navigator.userAgent);
 const dentroDeApp = /FBAN|FBAV|Instagram|WhatsApp|; wv\)|Line\//i.test(navigator.userAgent);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstalar = e; render(); });
-window.addEventListener('appinstalled', () => { promptInstalar = null; try { localStorage.setItem('cota_instalado','1'); } catch(_){} toast('Aplicativo instalado! Agora abra pelo ícone Cota na tela do celular.'); render(); });
+window.addEventListener('appinstalled', () => { promptInstalar = null; try { localStorage.setItem('cota_instalado','1'); } catch(_){} toast('Aplicativo instalado! Agora abra pelo ícone Vendas Lojas na tela do celular.'); render(); });
 function bannerInstalar(){
   if (window.PROTOTIPO) return '';
   let dispensado = false; try { dispensado = localStorage.getItem('cota_instalado') === '1'; } catch(_){}
   if (instalado() || dispensado) return '';
   const quem = (S.modo === 'loja' || S.modo === 'gl') && D && D.lojas[0] ? 'da ' + esc(D.lojas[0].nome) : 'da gerência';
   if (promptInstalar) return `<section class="instalar"><b>Instale o aplicativo</b>
-    <p>Fica com o ícone Cota na tela do celular e abre direto na tela ${quem}.</p>
+    <p>Fica com o ícone Vendas Lojas na tela do celular e abre direto na tela ${quem}.</p>
     <button class="btn" data-a="instalar">${ic('baixar')}Instalar aplicativo</button></section>`;
   if (ehIOS) return `<section class="instalar"><b>Coloque na tela de início</b>
     <ol><li>Abra este link no <u>Safari</u>.</li><li>Toque no botão Compartilhar (quadrado com seta para cima).</li><li>Toque em <u>Adicionar à Tela de Início</u> e depois em Adicionar.</li></ol>
@@ -1440,7 +1610,7 @@ async function trocarMes(alvo){
     sim: `Sim, ver ${nomeMesC(alvo)}`, nao: `Ficar em ${nomeMesC(S.mes)}`
   });
   if (!ok) return;
-  S.mes = alvo; if (S.modo !== 'gl') S.gv = 'rede'; S.msg = ''; S.f = { data:'', valor:0 }; S.cotasMes = ''; S.cotasData = null;
+  S.mes = alvo; S.antMes = ''; S.msgAnt = ''; if (S.modo !== 'gl' && S.gv !== 'ant') S.gv = 'rede'; S.msg = ''; S.f = { data:'', valor:0 }; S.cotasMes = ''; S.cotasData = null;
   view.innerHTML = `<div class="card carregando">Carregando ${nomeMes(alvo)}…</div>`;
   await carregar();
   window.scrollTo(0,0);
@@ -1470,7 +1640,7 @@ async function carregarLista(){
 }
 document.addEventListener('click', async e => {
   const gv = e.target.closest('[data-gv]');
-  if (gv) { const v = gv.dataset.gv; S.gv = (v === 'rede' || v === 'cotas' || v === 'ajustes') ? v : +v; S.msg = ''; S.cotasMes = ''; S.cotasData = null; S.editAberto = false; S.f = { data:'', valor:0 }; usar(D); render(); window.scrollTo(0,0); return; }
+  if (gv) { const v = gv.dataset.gv; S.gv = (v === 'rede' || v === 'cotas' || v === 'ajustes' || v === 'ant') ? v : +v; S.msg = ''; S.msgAnt = ''; S.cotasMes = ''; S.cotasData = null; S.editAberto = false; S.f = { data:'', valor:0 }; usar(D); render(); window.scrollTo(0,0); return; }
   const a = e.target.closest('[data-a]');
   if (a) {
     const k = a.dataset.a;
@@ -1564,7 +1734,8 @@ document.addEventListener('click', async e => {
     }
     if (k === 'apagar-venda') {
       const l = lojaById(+a.dataset.loja), dia = a.dataset.dia;
-      if (await confirmar({ titulo:`Apagar a venda de ${dataBR(dia)}?`, corpo:`<p>A venda de <b>${brl(l.vendas[dia])}</b> da <b>${esc(l.nome)}</b> em ${dataBR(dia)} será apagada. O dia volta a ficar sem lançamento.</p>`, sim:'Sim, apagar', nao:'Não, manter', perigo:true })) {
+      const oQue = l.vendas[dia] != null ? `O fechamento de <b>${brl(l.vendas[dia])}</b>` : `A parcial das 17h de <b>${brl((l.parcial || {})[dia] || 0)}</b>`;
+      if (await confirmar({ titulo:`Apagar os lançamentos de ${dataBR(dia)}?`, corpo:`<p>${oQue} da <b>${esc(l.nome)}</b> em ${dataBR(dia)} será apagado, junto com a parcial e a venda de cada vendedor nesse dia. O dia volta a ficar sem lançamento.</p>`, sim:'Sim, apagar', nao:'Não, manter', perigo:true })) {
         try { usar(await call('apiGerApagarVenda', S.senha, l.id, dia, S.mes)); S.f.valor = 0; S.msg = `Venda de ${dataBR(dia)} apagada.`; render(); } catch(er){ toast(msgErro(er)[1]); }
       }
     }
@@ -1701,6 +1872,17 @@ document.addEventListener('submit', async e => {
     catch(er) { toast(msgErro(er)[1]); }
     S.ocupado = false; render();
   }
+  if (f.id === 'form-ant') {
+    const mA = f.dataset.mes, val = id => (document.getElementById(id).value || '').replace(/\D/g, '');
+    const itens = ATIVAS().map(l => ({ id: l.id, c: +document.getElementById('aa-c-' + l.id).dataset.c || 0, v: +document.getElementById('aa-v-' + l.id).dataset.c || 0,
+      a: val('aa-a-' + l.id), q: val('aa-q-' + l.id), r: val('aa-r-' + l.id) }));
+    const ruim = itens.find(x => x.q !== '' && x.a !== '' && +x.q > +x.a + (+x.r || 0));
+    if (ruim && !(await confirmar({ titulo: 'Confira os números', corpo: `<div class="alerta warn">${esc(lojaById(ruim.id).nome)}: há mais vendas (${ruim.q}) do que atendimentos e retornos somados.</div><p>Está certo assim?</p>`, sim: 'Sim, está certo', nao: 'Corrigir' }))) return;
+    S.ocupado = true; render();
+    try { usar(await call('apiGerAnoAnt', S.senha, mA, itens, S.mes)); S.msgAnt = `${nomeMes(mA)} salvo. O comparativo de ${nomeMesC(addMes(mA, 12))} já usa esses números.`; }
+    catch(er) { toast(msgErro(er)[1]); }
+    S.ocupado = false; render(); return;
+  }
   if (f.id === 'form-add-loja') {
     const nome = document.getElementById('nl-nome').value.trim(), cota = +document.getElementById('nl-cota').dataset.c || 0;
     if (!nome) { toast(ERROS.NOME_VAZIO); document.getElementById('nl-nome').focus(); return; }
@@ -1708,7 +1890,7 @@ document.addEventListener('submit', async e => {
     try {
       await call('apiGerAddLoja', S.senha, nome, cota, S.cotasMes || S.mes);
       usar(await call('apiGer', S.senha, S.mes)); S.cotasData = null; render();
-      toast(nome + ' adicionada. Copie o link dela em Links e ajustes.');
+      toast(nome + ' adicionada. A senha dela está na aba Acesso.');
     } catch(er){ toast(msgErro(er)[1]); }
   }
   if (f.id === 'form-email') {
@@ -1719,7 +1901,7 @@ document.addEventListener('submit', async e => {
   }
   if (f.id === 'form-senha-nova') {
     const ns = document.getElementById('aj-senha').value;
-    if (ns.length < 4) return toast(ERROS.SENHA_CURTA);
+    if (ns.length < 8) return toast(ERROS.SENHA_CURTA);
     try { await call('apiGerAjustes', S.senha, '', ns); S.senha = ns; store.set('cota_senha', ns, !!store.get('cota_senha')); D.senhaPadrao = false; render(); toast('Senha trocada.'); } catch(er){ toast(msgErro(er)[1]); }
   }
 });
@@ -1762,12 +1944,14 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('input', e => {
   const el = e.target;
+  if (el.classList && el.classList.contains('nint')) { el.value = el.value.replace(/\D/g, '').slice(0, 6); return; }
   if (el.id === 'f-atend' || el.id === 'f-qtd' || el.id === 'f-ret') { const v = el.value.replace(/\D/g, '').slice(0, 5); el.value = v; S.f[el.id === 'f-atend' ? 'atend' : el.id === 'f-qtd' ? 'qtd' : 'ret'] = v; }
 });
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.id === 'f-data') { if (!el.value) return; S.f = { data: el.value, valor: 0 }; S.msg = ''; if (GERX() && S.mes === MES_ATUAL) S.ref = el.value; render(); }
   if (el.id === 'sel-loja') { if (!el.value) return; S.gv = +el.value; S.msg = ''; S.cotasMes = ''; S.cotasData = null; S.editAberto = false; S.f = { data:'', valor:0 }; usar(D); render(); window.scrollTo(0,0); return; }
+  if (el.id === 'ant-mes') { S.antMes = el.value; S.msgAnt = ''; render(); const c = document.getElementById('cad-ant'); if (c) c.scrollIntoView({ block: 'start' }); return; }
   if (el.id === 'cotas-mes') {
     S.cotasMes = el.value; S.msg = '';
     call('apiGerCotas', S.senha, el.value).then(r => { S.cotasData = r; render(); }).catch(er => toast(msgErro(er)[1]));
@@ -1785,7 +1969,7 @@ document.addEventListener('click', e => { if (ehDinheiro(e.target)) { try { e.ta
 document.addEventListener('toggle', e => { if (e.target && e.target.id === 'editar') S.editAberto = e.target.open; }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { const n = document.getElementById('dlg-nao'); if (n) n.click(); } });
 
-// atualização automática: gerência a cada 1 minuto, loja a cada 2 minutos (não interrompe quem está digitando)
+// atualização de segurança a cada 1 minuto em todas as telas (não interrompe quem está digitando)
 const ativo = () => (S.modo === 'loja' && S.token) || (S.modo === 'ger' && S.gerOk) || (S.modo === 'gl' && S.glToken);
 // vendas ao vivo: quando qualquer loja lança ou corrige, a tela se atualiza sozinha em poucos segundos
 let mudouEnquantoOcupado = false;
