@@ -246,6 +246,8 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:42px;cursor:poi
 .lock p{margin:0;color:var(--muted)}
 .inp.pin{font-size:28px;letter-spacing:.5em;text-align:center;font-weight:800;min-height:64px;padding-left:calc(14px + .5em)}
 .inp.pin::placeholder{font-size:16px;letter-spacing:0}
+/* senha só de números: campo de texto (para abrir o teclado numérico no iPhone) com os números escondidos */
+.inp.oculto{-webkit-text-security:disc;text-security:disc}
 
 /* loja: dia e passos */
 .loja-acao{display:flex;flex-direction:column;gap:16px}
@@ -596,7 +598,7 @@ const bandaEntrada = (titulo, sub) => `<header class="band welcome home"><div cl
 const bandaFluxo = (voltar, titulo, sub) => `<header class="band welcome flow"><div class="band-in"><div class="row"><button class="linkbtn round" type="button" data-a="${voltar}" aria-label="Voltar">${ic('esq')}</button><img class="bmark" src="${MARK}" alt="">${BTN_MENU('menu-btn')}</div><h1>${titulo}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}</div></header>`;
 
 /* ---------- ajustes (três tracinhos) ---------- */
-const VERSAO = 'v26';
+const VERSAO = 'v27';
 const BTN_MENU = (cls) => `<button class="linkbtn round ${cls || ''}" type="button" data-a="menu" aria-label="Ajustes">${ic('menu')}</button>`;
 const pref = { get(k, d){ try { return localStorage.getItem(k) || d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(_){} } };
 function aplicarPrefs(){
@@ -665,7 +667,7 @@ const ERROS = {
   VALOR_INVALIDO:'Digite o valor da venda (pode ser zero).', EMAIL_INVALIDO:'Algum e-mail não parece certo. Confira e separe os e-mails com ponto e vírgula (;).',
   SENHA_GL:'Senha do gerente incorreta. Confira com a gerência geral.', GL_INVALIDO:'A senha do gerente foi trocada ou a loja foi desativada. Entre de novo.',
   SENHA_GL_FORMATO:'A senha do gerente precisa ter exatamente 6 números.',
-  SENHA_CURTA:'A senha da gerência precisa ter pelo menos 8 caracteres. Misture letras e números.', PIN_ERRADO:'Senha da loja incorreta. Confira com a gerência.',
+  SENHA_CURTA:'A senha da gerência precisa ter pelo menos 8 números.', PIN_ERRADO:'Senha da loja incorreta. Confira com a gerência.',
   BLOQUEADO:'Muitas tentativas erradas. Espere 10 minutos ou peça a senha à gerência.', PIN_FORMATO:'A senha da loja precisa ter exatamente 4 números.', SEM_PARCIAL:'Lance primeiro a parcial das 17h deste dia.', NUMEROS_INVALIDOS:'Confira os números de atendimentos e vendas.', NOME_VAZIO:'Digite o nome da loja.'
 };
 Object.assign(ERROS, {
@@ -1056,7 +1058,7 @@ function telaGlPin(){
     <span class="lockico">${ic('cadeado')}</span>
     <p>Digite a senha de 6 números do gerente. A gerência geral passa essa senha.</p>
     ${l.glPrototipo ? `<p class="nota">Protótipo: a senha do gerente desta loja é <b>${esc(l.glPrototipo)}</b>.</p>` : ''}
-    <div><label class="lbl" for="gl-senha">Senha do gerente</label><input class="inp pin" id="gl-senha" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 números"></div>
+    <div><label class="lbl" for="gl-senha">Senha do gerente</label><input class="inp pin oculto" id="gl-senha" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="6 números"></div>
     <label class="chk"><input type="checkbox" id="gl-lembrar"> Lembrar neste aparelho</label>
     <p class="nota" style="margin:0;text-align:left">Marque só no seu celular. Em aparelho da loja, deixe desmarcado.</p>
     ${S.pinErro ? `<p class="erro">${S.pinErro}</p>` : ''}
@@ -1101,7 +1103,7 @@ function telaSenha(){
   return pagina(bandaFluxo('voltar-inicio', 'Gerência', 'Acesso só da gerência'), `<form class="card pinbox" id="form-senha">
     <span class="lockico">${ic('cadeado')}</span>
     <p>Digite a senha da gerência.</p>
-    <div><label class="lbl" for="senha">Senha</label><input class="inp" id="senha" type="password" autocomplete="current-password"></div>
+    <div><label class="lbl" for="senha">Senha</label><input class="inp oculto" id="senha" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div>
     <label class="chk"><input type="checkbox" id="lembrar"> Lembrar neste aparelho</label>
     <p class="nota" style="margin:0;text-align:left">Marque só no seu celular ou no seu computador. Em aparelho de loja, deixe desmarcado.</p>
     ${S.erroSenha ? `<p class="erro">${S.erroSenha}</p>` : ''}
@@ -1120,7 +1122,7 @@ function telaGerencia(){
   let h = `<section class="card sel-loja"><label class="lbl" for="sel-loja">Ver uma loja</label>
     <div class="selwrap"><span class="ico">${ic('loja')}</span><select class="inp" id="sel-loja"><option value="">Escolha a loja…</option>${LV().map(l => `<option value="${l.id}" ${lojaSel === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select></div></section>`;
   if (D.senhaPadrao) h += `<p class="aviso">A senha da gerência ainda é a padrão (1234). Troque em <button class="lnk" data-gv="ajustes">Acesso</button>.</p>`;
-  else if (S.senha && S.senha.length < 8) h += `<p class="aviso">A senha da gerência tem menos de 8 caracteres e fica fácil de descobrir. Troque por uma mais longa em <button class="lnk" data-gv="ajustes">Acesso</button>.</p>`;
+  else if (S.senha && S.senha.length < 8) h += `<p class="aviso">A senha da gerência tem menos de 8 números e fica fácil de descobrir. Troque por uma mais longa em <button class="lnk" data-gv="ajustes">Acesso</button>.</p>`;
   if (!atual) h += `<div class="passado"><div><b>Você está vendo ${nomeMes(m)}</b><span>Mês encerrado. As lojas continuam lançando em ${nomeMesC(MES_ATUAL)}.</span></div><button class="btn sm" data-a="mes-atual">Voltar para ${nomeMesC(MES_ATUAL)}</button></div>`;
   const semCota = ATIVAS().filter(l => !cotaDe(l, m));
   if (semCota.length && S.gv !== 'cotas' && S.gv !== 'ajustes' && S.gv !== 'ant') h += `<p class="aviso">Sem cota cadastrada em ${nomeMesC(m)}: ${semCota.map(l => esc(l.nome)).join(', ')}. <button class="lnk" data-gv="cotas">Cadastrar cotas</button></p>`;
@@ -1514,10 +1516,10 @@ function gerAjustes(){
   <section class="card">
     <h2 class="sec-t">Senha da gerência</h2>
     <form id="form-senha-nova" class="form" style="grid-template-columns:minmax(0,1fr) auto">
-      <div><label class="lbl" for="aj-senha">Nova senha</label><input class="inp" id="aj-senha" type="password" autocomplete="new-password" minlength="8"></div>
+      <div><label class="lbl" for="aj-senha">Nova senha</label><input class="inp oculto" id="aj-senha" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" minlength="8" placeholder="8 números ou mais"></div>
       <button class="btn" type="submit">Trocar senha</button>
     </form>
-    <p class="nota">Use pelo menos 8 caracteres, misturando letras e números. Quanto mais longa, mais difícil de descobrir.</p>
+    <p class="nota">Use pelo menos 8 números. Evite sequências fáceis, como 12345678 ou datas de aniversário.</p>
   </section>`;
 }
 
@@ -1579,7 +1581,7 @@ function telaPin(){
     <span class="lockico">${ic('cadeado')}</span>
     <p>Ela é pedida só uma vez neste aparelho.</p>
     ${l.pinPrototipo ? `<p class="nota">Protótipo: a senha desta loja é <b>${esc(l.pinPrototipo)}</b>.</p>` : ''}
-    <div><label class="lbl" for="pin">Senha da loja</label><input class="inp pin" id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+    <div><label class="lbl" for="pin">Senha da loja</label><input class="inp pin oculto" id="pin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div>
     ${S.pinErro ? `<p class="erro">${S.pinErro}</p>` : ''}
     <button class="btn grande" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Entrando…' : 'Entrar'}</button>
   </form>`);
@@ -1944,6 +1946,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('input', e => {
   const el = e.target;
+  if (el.id === 'pin' || el.id === 'gl-senha' || el.id === 'aj-senha') { const v = el.value.replace(/\D/g, ''); if (v !== el.value) el.value = v; return; }
   if (el.classList && el.classList.contains('nint')) { el.value = el.value.replace(/\D/g, '').slice(0, 6); return; }
   if (el.id === 'f-atend' || el.id === 'f-qtd' || el.id === 'f-ret') { const v = el.value.replace(/\D/g, '').slice(0, 5); el.value = v; S.f[el.id === 'f-atend' ? 'atend' : el.id === 'f-qtd' ? 'qtd' : 'ret'] = v; }
 });

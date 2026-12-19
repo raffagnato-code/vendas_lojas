@@ -1,5 +1,5 @@
 /* Guarda as telas do app para abrir sem internet. Com internet, busca sempre a versão mais nova. */
-const V = 'cota-v26';
+const V = 'cota-v27';
 const ARQ = ['./', 'index.html', 'config.js', 'firebase-config.js', 'fb.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(ARQ)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
